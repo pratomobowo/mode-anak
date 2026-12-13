@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mode Anak</string>
+    <string name="guard_label">Mode Anak – Penjaga Akses</string>
+    <string name="guard_description">Penjaga Akses dipakai Mode Anak selama sesi anak berjalan: hanya aplikasi yang dipilih orang tua yang bisa dibuka, Play Store/browser/pengaturan ditutup layar PIN, waktu sesi dihitung, dan YouTube Shorts diblokir. Di luar sesi, layanan ini diam. Tidak membaca isi pesan, tidak menyimpan ketikan, dan tidak mengirim data ke mana pun.</string>
+    <string name="admin_description">Mencegah Mode Anak dihapus tanpa sepengetahuan orang tua.</string>
+</resources>

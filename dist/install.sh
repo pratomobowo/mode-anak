@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Pasang Mode Anak ke tablet lewat kabel USB (macOS/Linux).
+# Lewat ADB, Android tidak memberi label "setelan dibatasi", jadi Penjaga Akses bisa langsung diaktifkan.
+set -e
+DIR="$(cd "$(dirname "$0")" && pwd)"
+APK="${1:-$DIR/ModeAnak-0.1.0.apk}"
+if ! command -v adb >/dev/null 2>&1; then
+  echo "adb belum ada. Unduh 'SDK Platform-Tools' dari developer.android.com/tools/releases/platform-tools"
+  echo "lalu jalankan skrip ini lagi dari folder yang sama, atau tambahkan folder platform-tools ke PATH."
+  exit 1
+fi
+echo "Menunggu tablet... (izinkan 'Debugging USB' di layar tablet kalau diminta)"
+adb wait-for-device
+adb install -r "$APK"
+echo
+echo "Selesai! Buka aplikasi 'Mode Anak' di tablet, buat PIN, lalu ikuti daftar Persiapan."
