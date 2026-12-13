@@ -7,7 +7,6 @@ local.properties
 # Kunci tanda tangan: JANGAN dipublikasikan
 keystore/
 keystore.properties
-# Hasil build (APK dibuat ulang oleh GitHub Actions)
-dist/*.apk
+# APK rilis di dist/ ikut disimpan (ditandatangani kunci yang sama, bisa jadi update)
 dist/*.zip
 .kotlin/
