@@ -1,5 +1,7 @@
 package id.modeanak.guard
 
+import id.modeanak.core.AppMode
+import id.modeanak.core.AppRules
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -11,9 +13,16 @@ class AccessPolicyTest {
         homePackages = setOf("com.miui.home", "com.android.settings"),
         keyboards = setOf("com.google.android.inputmethod.latin"),
     )
-    private val allowed = setOf("com.game.kids", "com.google.android.youtube")
+    private val listed = AppRules(AppMode.LISTED, listed = setOf("com.game.kids", "com.google.android.youtube"))
+    private val all = AppRules(
+        AppMode.ALL,
+        defaultBlocked = setOf("com.android.vending", "com.google.android.packageinstaller", "com.android.settings", "com.shopee.id"),
+        blocked = setOf("com.whatsapp"),
+        unblocked = setOf("com.shopee.id"),
+    )
 
-    private fun d(pkg: String?, cls: String? = null, temp: Set<String> = emptySet()) = policy.decide(pkg, cls, allowed, temp)
+    private fun d(pkg: String?, cls: String? = null, temp: Set<String> = emptySet()) = policy.decide(pkg, cls, listed, temp)
+    private fun a(pkg: String?, cls: String? = null) = policy.decide(pkg, cls, all, emptySet())
 
     @Test
     fun allowedAppsAreAllowed() {
@@ -62,6 +71,33 @@ class AccessPolicyTest {
     fun tempAllowedWorksOnlyWhenGranted() {
         assertEquals(Decision.BLOCK, d("com.other.game"))
         assertEquals(Decision.ALLOW, d("com.other.game", temp = setOf("com.other.game")))
+    }
+
+    @Test
+    fun allModeOpensEverythingExceptInstallAndSettings() {
+        assertEquals(Decision.ALLOW, a("com.random.game"))
+        assertEquals(Decision.ALLOW, a("com.android.chrome"))
+        assertEquals(Decision.BLOCK, a("com.android.vending"))
+        assertEquals(Decision.BLOCK, a("com.google.android.packageinstaller", "com.android.packageinstaller.PackageInstallerActivity"))
+        assertEquals(Decision.BLOCK, a("com.android.settings", "com.android.settings.Settings"))
+        // Pengecualian dari orang tua
+        assertEquals(Decision.BLOCK, a("com.whatsapp"))
+        assertEquals(Decision.ALLOW, a("com.shopee.id"))
+        // Launcher tetap diarahkan ke beranda anak
+        assertEquals(Decision.GO_KID_HOME, a("com.miui.home"))
+    }
+
+    @Test
+    fun rulesToggleInBothModes() {
+        val r1 = all.set("com.android.vending", true)
+        assertTrue(r1.allows("com.android.vending"))
+        assertFalse(r1.set("com.android.vending", false).allows("com.android.vending"))
+        val r2 = all.set("com.random.game", false)
+        assertFalse(r2.allows("com.random.game"))
+        assertTrue(r2.set("com.random.game", true).allows("com.random.game"))
+        val r3 = listed.set("com.random.game", true)
+        assertTrue(r3.allows("com.random.game"))
+        assertFalse(r3.allows("com.other.game"))
     }
 
     @Test

@@ -1,5 +1,7 @@
 package id.modeanak.guard
 
+import id.modeanak.core.AppRules
+
 /** Keputusan untuk setiap jendela yang muncul selama sesi anak. Murni, tanpa Android, jadi bisa diuji. */
 enum class Decision { IGNORE, ALLOW, GO_KID_HOME, BLOCK }
 
@@ -10,7 +12,7 @@ class AccessPolicy(
 ) {
     private val homes = homePackages - setOf("com.android.settings", ownPackage)
 
-    fun decide(pkg: String?, className: String?, allowed: Set<String>, tempAllowed: Set<String>): Decision {
+    fun decide(pkg: String?, className: String?, rules: AppRules, tempAllowed: Set<String>): Decision {
         if (pkg.isNullOrEmpty()) return Decision.IGNORE
         val cls = className.orEmpty()
         if (cls.contains("Toast")) return Decision.IGNORE
@@ -21,7 +23,7 @@ class AccessPolicy(
         if (pkg in SYSTEM_SAFE) return Decision.IGNORE
         if (pkg in keyboards && !cls.contains("Activity")) return Decision.IGNORE
         if (pkg in homes) return Decision.GO_KID_HOME
-        if (pkg in allowed || pkg in tempAllowed) return Decision.ALLOW
+        if (rules.allows(pkg) || pkg in tempAllowed) return Decision.ALLOW
         return Decision.BLOCK
     }
 

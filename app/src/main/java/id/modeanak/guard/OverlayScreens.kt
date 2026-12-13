@@ -1,66 +1,72 @@
 package id.modeanak.guard
 
 import android.content.Context
-import android.graphics.Color
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import id.modeanak.core.PinManager
+import id.modeanak.core.SessionLimits
 import id.modeanak.core.Prefs
-import id.modeanak.ui.BtnStyle
-import id.modeanak.ui.Palette
+import id.modeanak.ui.Btn
+import id.modeanak.ui.DurationPadView
+import id.modeanak.ui.Glyph
 import id.modeanak.ui.PinPadView
-import id.modeanak.ui.button
-import id.modeanak.ui.dp
+import id.modeanak.ui.darkFrame
+import id.modeanak.ui.deviceNoun
+import id.modeanak.ui.display
+import id.modeanak.ui.eyebrow
 import id.modeanak.ui.hbox
-import id.modeanak.ui.label
+import id.modeanak.ui.lockContent
 import id.modeanak.ui.matchWrap
+import id.modeanak.ui.pill
 import id.modeanak.ui.vbox
 import id.modeanak.ui.wrap
+import id.modeanak.ui.Palette
 
-/** Kerangka layar penuh gelap dengan isi di tengah yang bisa diganti. */
+/** Callback dari layar overlay ke penjaga (dipisah supaya layar bisa dipratinjau tanpa layanan). */
+interface OverlayActions {
+    fun blockBack()
+    fun blockHome()
+    fun tempAllow(pkg: String)
+    fun extendSession(minutes: Int)
+    fun endSession()
+}
+
+/** Kerangka layar penuh gelap yang isinya bisa diganti. */
 abstract class FullScreen(ctx: Context) : FrameLayout(ctx) {
-    protected val content: LinearLayout = ctx.vbox(14).apply { gravity = Gravity.CENTER_HORIZONTAL }
+    private val slot = FrameLayout(ctx)
 
     init {
-        setBackgroundColor(Palette.DARK_BG)
-        isClickable = true // tahan semua sentuhan supaya tidak tembus ke aplikasi di belakang
-        val scroll = ScrollView(ctx).apply {
-            isFillViewport = true
-            val holder = FrameLayout(ctx)
-            holder.addView(
-                content,
-                LayoutParams(ctx.dp(520).coerceAtMost(resources.displayMetrics.widthPixels - ctx.dp(32)), LayoutParams.WRAP_CONTENT, Gravity.CENTER),
-            )
-            addView(holder, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        }
-        addView(scroll, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        val pad = ctx.dp(24)
-        setPadding(pad, pad * 2, pad, pad)
+        addView(darkFrame(ctx, slot), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
-    protected fun big(emoji: String) = context.label(emoji, 64f, Color.WHITE).apply { gravity = Gravity.CENTER }
-    protected fun title(t: String) = context.label(t, 26f, Color.WHITE, bold = true).apply { gravity = Gravity.CENTER }
-    protected fun body(t: String) = context.label(t, 17f, 0xCCFFFFFF.toInt()).apply { gravity = Gravity.CENTER }
-
-    protected fun addCentered(v: View) = content.addView(v, matchWrap())
+    protected fun show(v: View) {
+        slot.removeAllViews()
+        slot.addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+    }
 
     protected fun pinPad(title: String, onOk: () -> Unit, onCancel: () -> Unit) {
-        content.removeAllViews()
+        val box = context.vbox(16).apply { gravity = Gravity.CENTER_HORIZONTAL }
         val pad = PinPadView(context, onDark = true, autoSubmitLength = Prefs(context).pinLength) { p, pin ->
             val err = PinManager(context).verifyMessage(pin)
             if (err == null) onOk() else p.showError(err)
         }
         pad.setTitle(title)
-        addCentered(pad)
-        addCentered(context.button("Batal", BtnStyle.ON_DARK) { onCancel() })
+        box.addView(pad, wrap().apply { gravity = Gravity.CENTER_HORIZONTAL })
+        box.addView(context.pill("Batal", Btn.TEXT_ON_DARK) { onCancel() }, wrap().apply { gravity = Gravity.CENTER_HORIZONTAL })
+        show(box)
+    }
+
+    protected fun buttonRow(vararg buttons: View): LinearLayout {
+        val row = context.hbox(12).apply { gravity = Gravity.CENTER }
+        buttons.forEach { row.addView(it, wrap()) }
+        return row
     }
 }
 
 /** Layar saat anak membuka aplikasi yang belum diizinkan. */
-class BlockScreen(ctx: Context, private val guard: GuardService) : FullScreen(ctx) {
+class BlockScreen(ctx: Context, private val actions: OverlayActions) : FullScreen(ctx) {
     private var pkg = ""
     private var appLabel = ""
 
@@ -71,50 +77,81 @@ class BlockScreen(ctx: Context, private val guard: GuardService) : FullScreen(ct
     }
 
     private fun showMessage() {
-        content.removeAllViews()
-        addCentered(big("🔒"))
-        addCentered(title("Belum diizinkan"))
-        addCentered(body("\"$appLabel\" belum ada di daftar aplikasi anak.\nMinta izin ke orang tua dulu ya."))
-        val row = context.hbox(12).apply { gravity = Gravity.CENTER }
-        row.addView(context.button("↩ Kembali", BtnStyle.ON_DARK) { guard.blockBack() }, wrap())
-        row.addView(context.button("🏠 Beranda", BtnStyle.PRIMARY) { guard.blockHome() }, wrap())
-        addCentered(row)
-        addCentered(
-            context.button("Orang tua: izinkan sementara", BtnStyle.ON_DARK) {
+        val c = context.lockContent(
+            Glyph.Kind.LOCK, "Akses dibatasi", "Belum diizinkan.",
+            "“$appLabel” perlu izin orang tua. Minta dulu, ya.",
+        )
+        c.addView(
+            buttonRow(
+                context.pill("Ke beranda", Btn.LIME, icon = Glyph.Kind.HOME, heightDp = 60, textSize = 17f) { actions.blockHome() },
+                context.pill("Kembali", Btn.ON_DARK, icon = Glyph.Kind.BACK, heightDp = 60, textSize = 17f) { actions.blockBack() },
+            ),
+            matchWrap(),
+        )
+        c.addView(
+            context.pill("Orang tua? Izinkan sementara", Btn.TEXT_ON_DARK, icon = Glyph.Kind.USER, textSize = 14f) {
                 pinPad(
-                    "PIN orang tua untuk mengizinkan \"$appLabel\" sampai sesi selesai",
-                    onOk = { guard.tempAllow(pkg) },
+                    "PIN untuk mengizinkan “$appLabel” sampai sesi selesai",
+                    onOk = { actions.tempAllow(pkg) },
                     onCancel = { showMessage() },
                 )
-            }.apply { alpha = 0.8f },
+            },
+            wrap().apply { gravity = Gravity.CENTER_HORIZONTAL },
         )
+        show(c)
     }
 }
 
 /** Layar saat waktu sesi habis. Hanya bisa ditutup dengan PIN orang tua. */
-class TimeUpScreen(ctx: Context, private val guard: GuardService) : FullScreen(ctx) {
+class TimeUpScreen(ctx: Context, private val actions: OverlayActions) : FullScreen(ctx) {
     init { showMessage() }
 
     private fun showMessage() {
-        content.removeAllViews()
-        addCentered(big("⏰"))
-        addCentered(title("Waktu main sudah habis"))
-        addCentered(body("Hebat, sudah main dengan baik!\nSekarang kembalikan tablet ke orang tua ya 😊"))
-        addCentered(context.button("Orang tua", BtnStyle.ON_DARK) { askPin() })
-    }
-
-    private fun askPin() {
-        pinPad("PIN orang tua", onOk = { showOptions() }, onCancel = { showMessage() })
+        val c = context.lockContent(
+            Glyph.Kind.CLOCK, "Sesi selesai", "Waktunya istirahat.",
+            "Hebat, kamu sudah main dengan baik! Sekarang kembalikan ${context.deviceNoun} ke orang tua, ya.",
+        )
+        c.addView(
+            context.pill("Orang tua", Btn.LIME, icon = Glyph.Kind.LOCK, heightDp = 60, textSize = 17f) {
+                pinPad("PIN orang tua", onOk = { showOptions() }, onCancel = { showMessage() })
+            },
+            wrap().apply { gravity = Gravity.CENTER_HORIZONTAL },
+        )
+        show(c)
     }
 
     private fun showOptions() {
-        content.removeAllViews()
-        addCentered(title("Pilihan orang tua"))
-        val row = context.hbox(12).apply { gravity = Gravity.CENTER }
-        row.addView(context.button("+15 menit", BtnStyle.PRIMARY) { guard.extendSession(15) }, wrap())
-        row.addView(context.button("+30 menit", BtnStyle.PRIMARY) { guard.extendSession(30) }, wrap())
-        addCentered(row)
-        addCentered(context.button("Akhiri sesi", BtnStyle.ON_DARK) { guard.endSession() })
-        addCentered(context.button("Batal", BtnStyle.ON_DARK) { showMessage() }.apply { alpha = 0.7f })
+        val c = context.vbox(18).apply { gravity = Gravity.CENTER_HORIZONTAL }
+        c.addView(context.eyebrow("Pilihan orang tua", Palette.LIME).apply { gravity = Gravity.CENTER }, matchWrap())
+        c.addView(context.display("Tambah waktu?", 56f, Palette.WHITE).apply { gravity = Gravity.CENTER }, matchWrap())
+        c.addView(
+            buttonRow(
+                context.pill("+15 menit", Btn.LIME, heightDp = 64, textSize = 18f) { actions.extendSession(15) },
+                context.pill("+30 menit", Btn.LIME, heightDp = 64, textSize = 18f) { actions.extendSession(30) },
+            ),
+            matchWrap().apply { topMargin = context.resources.displayMetrics.density.let { (8 * it).toInt() } },
+        )
+        c.addView(
+            buttonRow(
+                context.pill("Waktu lain", Btn.ON_DARK, icon = Glyph.Kind.EDIT, heightDp = 60, textSize = 17f) { showCustom() },
+                context.pill("Akhiri sesi", Btn.ON_DARK, heightDp = 60, textSize = 17f) { actions.endSession() },
+            ),
+            matchWrap(),
+        )
+        c.addView(context.pill("Batal", Btn.TEXT_ON_DARK) { showMessage() }, wrap().apply { gravity = Gravity.CENTER_HORIZONTAL })
+        show(c)
+    }
+
+    /** Orang tua mengetik sendiri lama tambahan waktunya. */
+    internal fun showCustom() {
+        val c = context.vbox(14).apply { gravity = Gravity.CENTER_HORIZONTAL }
+        c.addView(context.eyebrow("Tambah waktu", Palette.LIME).apply { gravity = Gravity.CENTER }, matchWrap())
+        c.addView(context.display("Berapa lama?", 44f, Palette.WHITE).apply { gravity = Gravity.CENTER }, matchWrap())
+        c.addView(
+            DurationPadView(context, onDark = true, SessionLimits.MIN_MINUTES, SessionLimits.MAX_EXTEND_MINUTES) { actions.extendSession(it) },
+            matchWrap(),
+        )
+        c.addView(context.pill("Kembali", Btn.TEXT_ON_DARK) { showOptions() }, wrap().apply { gravity = Gravity.CENTER_HORIZONTAL })
+        show(c)
     }
 }

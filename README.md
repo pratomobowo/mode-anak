@@ -1,10 +1,14 @@
-# Mode Anak (MVP 0.1.0)
+# Mode Anak (MVP 0.4.0)
 
-Aplikasi Android untuk meminjamkan tablet/HP orang tua ke anak dengan aman. Dibuat untuk pemakaian keluarga, dengan target Xiaomi Pad 7 (HyperOS 3, Android 16).
+Aplikasi Android untuk meminjamkan tablet/HP orang tua ke anak dengan aman. Dibuat untuk pemakaian keluarga, diuji untuk Xiaomi Pad 7 (HyperOS 3) dan HP Android lain seperti Pixel (Android 13–16).
 
 Selama **sesi anak** berjalan:
 
-- **Hanya aplikasi pilihan orang tua** yang bisa dibuka. Aplikasi lain ditutup layar "Belum diizinkan", termasuk Play Store, GetApps, browser, pengaturan, dan pemasang APK. Orang tua bisa mengizinkan sementara dengan PIN.
+- **Pasang aplikasi wajib PIN.** Dua mode akses aplikasi:
+  - **Semua aplikasi** (default): anak bebas membuka aplikasi apa pun, kecuali toko aplikasi (Play Store, GetApps, dll.), pemasang APK, Pengaturan, dan aplikasi belanja/bayar. Orang tua bisa mengunci aplikasi tertentu (mis. WhatsApp, Galeri).
+  - **Hanya yang dipilih**: paling ketat, hanya aplikasi yang dicentang orang tua.
+
+  Yang terkunci ditutup layar "Akses dibatasi". Orang tua bisa mengizinkan sementara dengan PIN.
 - **Waktu dibatasi** sesuai durasi yang diatur orang tua. Peringatan muncul 5 menit dan 1 menit sebelum habis. Saat habis, layar terkunci sampai orang tua memasukkan PIN, lalu bisa memilih +15 menit, +30 menit, atau mengakhiri sesi.
 - **Iklan di game ditahan**:
   - Iklan yang membuka Play Store atau browser akan tertahan layar blokir.
@@ -21,9 +25,10 @@ Semua data (PIN yang di-hash, daftar aplikasi, riwayat) hanya disimpan di tablet
 
 | Path | Isi |
 |---|---|
-| `dist/ModeAnak-0.1.0.apk` | APK siap pasang |
+| `dist/ModeAnak-0.4.0.apk` | APK siap pasang |
+| `dist/preview/` | Cuplikan tampilan |
 | `dist/install.sh`, `dist/install.bat` | Skrip pasang lewat kabel USB (ADB) |
-| `app/` | Kode sumber (Kotlin, tanpa library tambahan) |
+| `app/` | Kode sumber (Kotlin, tanpa library tambahan; font Plus Jakarta Sans, lisensi OFL di `licenses/`) |
 | `.github/workflows/build.yml` | Build otomatis dan uji emulator di GitHub Actions |
 | `keystore/`, `keystore.properties` | **Kunci tanda tangan: rahasia, jangan dipublikasikan** (sudah masuk `.gitignore`) |
 
@@ -36,25 +41,25 @@ Cara ini mencegah Android memberi label "setelan dibatasi", jadi Penjaga Akses b
 1. Di tablet, buka **Setelan → Tentang tablet**, lalu ketuk **Versi OS** 7 kali sampai muncul "Anda sekarang developer".
 2. Buka **Setelan → Setelan tambahan → Opsi pengembang**. Aktifkan **Debugging USB**. Kalau ada, aktifkan juga **Instal via USB**.
 3. Di laptop, unduh **SDK Platform-Tools** dari developer.android.com.
-4. Sambungkan tablet ke laptop, lalu jalankan `dist/install.sh` (macOS/Linux) atau `dist/install.bat` (Windows). Bisa juga manual: `adb install -r ModeAnak-0.1.0.apk`.
+4. Sambungkan tablet ke laptop, lalu jalankan `dist/install.sh` (macOS/Linux) atau `dist/install.bat` (Windows). Bisa juga manual: `adb install -r ModeAnak-0.4.0.apk`.
 5. Setelah terpasang, **Debugging USB boleh dimatikan lagi**.
 
 ### Cara B: salin APK ke tablet lalu pasang langsung
 
 1. Pasang APK seperti biasa. HyperOS akan meminta izin "pasang dari sumber ini".
-2. Saat mengaktifkan Penjaga Akses, kalau tombolnya terkunci ("setelan dibatasi"): buka **Info aplikasi Mode Anak → menu ⋮ → Izinkan setelan terbatas**, lalu coba lagi.
+2. Android 13+ mengunci Aksesibilitas untuk APK yang dipasang dari file (tulisan abu-abu "Restricted setting / Setelan terbatas"). Mode Anak memandu langkahnya: ketuk dulu item yang abu-abu sekali, lalu **Info aplikasi Mode Anak → menu ⋮ → Izinkan setelan terbatas**, lalu nyalakan lagi. Pasang lewat kabel (Cara A) tidak kena kunci ini.
 
 ## Setelah terpasang
 
 1. Buka **Mode Anak**, lalu buat **PIN orang tua** (4–6 angka). Jangan beri tahu anak. Posisi angka di papan PIN diacak setiap kali tampil, supaya anak tidak bisa menghafal gerakan jari orang tua.
 2. Ikuti daftar **Persiapan** di beranda:
    - **Penjaga Akses** (wajib): Aksesibilitas → Aplikasi terunduh → "Mode Anak – Penjaga Akses" → aktifkan.
-   - **Aplikasi untuk anak** (wajib): centang game/aplikasi yang boleh dibuka. Yang berisiko diberi tanda ⚠️.
+   - **Aplikasi untuk anak** (opsional di mode Semua aplikasi): kunci aplikasi yang tidak boleh dibuka, atau ganti ke mode **Hanya yang dipilih**.
    - **Filter iklan**: izinkan VPN lokal. Selama sesi akan muncul ikon kunci 🔑, itu normal.
    - **Akses Jangan Ganggu**.
    - **Notifikasi** sisa waktu.
    - **Cegah uninstall** (admin perangkat).
-   - **Izin khusus HyperOS**:
+   - **Izin khusus HyperOS** (hanya muncul di HP/tablet Xiaomi):
      - Autostart: aktif.
      - Penghemat baterai: "Tanpa batasan".
      - Izin lainnya: "Tampilkan jendela pop-up saat berjalan di latar belakang".
@@ -63,9 +68,9 @@ Cara ini mencegah Android memberi label "setelan dibatasi", jadi Penjaga Akses b
 
 ## Cara pakai
 
-1. Buka Mode Anak, pilih durasi (− / + atau tombol cepat), lalu tekan **Mulai Mode Anak**.
-2. Anak hanya melihat **beranda anak** berisi aplikasi pilihan dan sisa waktu. Tombol Home dan Terbaru selalu kembali ke beranda anak.
-3. Untuk menambah waktu atau mengakhiri sesi lebih awal: **tekan lama** tombol "🔒 Orang tua", lalu masukkan PIN.
+1. Buka Mode Anak, pilih durasi (− / +, tombol cepat, atau ketuk angka/ikon pensil untuk **mengetik sendiri**, mis. 1-3-0 = 1 jam 30 menit; maksimal 6 jam), lalu tekan **Mulai sesi**.
+2. Anak hanya melihat **beranda anak** berisi aplikasi yang boleh dibuka dan sisa waktu. Tombol Home dan Terbaru selalu kembali ke beranda anak.
+3. Untuk menambah waktu (+15, +30, atau ketik sendiri) atau mengakhiri sesi lebih awal: **tekan lama** tombol "🔒 Orang tua", lalu masukkan PIN.
 4. Saat waktu habis, video dan game dihentikan, lalu layar "Waktu main sudah habis" muncul sampai orang tua memasukkan PIN.
 
 ## Hal yang perlu diketahui (MVP)
@@ -96,6 +101,12 @@ Kebutuhan: JDK 17+ dan Android SDK (platform 36).
 
 Tanpa `keystore.properties`, APK rilis ditandatangani kunci debug.
 
+Render ulang cuplikan tampilan (tanpa emulator, hasil di `app/src/test/snapshots/images/`):
+
+```bash
+./gradlew recordPaparazziDebug -Pmodeanak.compileSdk=34 --tests '*PreviewTest*'
+```
+
 ### GitHub Actions
 
 Workflow `.github/workflows/build.yml` menjalankan unit test, lint, build APK, lalu **uji di emulator Android**: blokir Pengaturan, tombol Home, waktu habis, VPN, dan crash. Hasilnya, termasuk screenshot, diunggah sebagai artifact.
@@ -110,5 +121,6 @@ Supaya APK dari GitHub bisa **meng-update** APK yang sudah terpasang di tablet, 
 ## Atribusi
 
 - Deteksi YouTube Shorts diadaptasi dari [Shorts Blocker](https://github.com/atick-faisal/Shorts-Blocker) oleh atick-faisal (Lisensi Apache 2.0).
+- Font [Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans) oleh Tokotype (SIL Open Font License 1.1).
 - Filter DNS memakai layanan publik [AdGuard DNS](https://adguard-dns.io/) dan Cloudflare for Families.
 - Pendekatan VPN-lokal-khusus-DNS mengikuti pola yang dipakai aplikasi open-source seperti DNS66/Daedalus.

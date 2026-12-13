@@ -3,6 +3,7 @@ import java.util.Properties
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("app.cash.paparazzi")
 }
 
 // Kunci tanda tangan APK disimpan di luar kode (keystore.properties).
@@ -14,14 +15,15 @@ val keystoreProps = Properties().apply {
 
 android {
     namespace = "id.modeanak"
-    compileSdk = 36
+    // Pratinjau Paparazzi butuh platform 34: ./gradlew recordPaparazziDebug -Pmodeanak.compileSdk=34
+    compileSdk = (findProperty("modeanak.compileSdk") as String?)?.toInt() ?: 36
 
     defaultConfig {
         applicationId = "id.modeanak"
         minSdk = 28
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 4
+        versionName = "0.4.0"
     }
 
     signingConfigs {
@@ -67,4 +69,9 @@ android {
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
+}
+
+// Pratinjau Paparazzi hanya jalan dengan -Pmodeanak.compileSdk=34 (lihat README).
+tasks.withType<Test>().configureEach {
+    if (findProperty("modeanak.compileSdk") == null) exclude("**/*PreviewTest*")
 }

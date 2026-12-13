@@ -39,21 +39,59 @@ object AppCatalog {
         "com.google.android.gm", "com.google.android.apps.messaging", "jp.naver.line.android",
     )
 
-    fun risk(pkg: String, browsers: Set<String>): String? = when {
-        pkg in STORES -> "Toko aplikasi: anak bisa memasang aplikasi/game sendiri"
-        pkg in SETTINGS -> "Pengaturan: anak bisa mematikan perlindungan"
-        pkg in browsers -> "Browser: anak bisa membuka situs apa saja"
-        pkg in FILES -> "Pengelola file: bisa membuka file APK"
-        pkg in SHOPPING_PAY -> "Belanja/pembayaran: bisa terjadi transaksi"
-        pkg in SOCIAL -> "Chat/media sosial milik orang tua"
+    /** [blockedByDefault]: dikunci otomatis di mode "Semua aplikasi". */
+    data class Risk(val tag: String, val detail: String, val blockedByDefault: Boolean = false)
+
+    /** Hasil pindai perangkat: browser, toko aplikasi/installer, dan aplikasi Pengaturan yang terpasang. */
+    class Scan(val browsers: Set<String>, val stores: Set<String>, val settings: Set<String>) {
+        companion object {
+            val EMPTY = Scan(emptySet(), emptySet(), emptySet())
+        }
+    }
+
+    fun scan(ctx: Context): Scan {
+        val stores = handlers(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=id.modeanak"))) +
+            handlers(
+                ctx,
+                Intent(Intent.ACTION_VIEW).setDataAndType(
+                    Uri.parse("content://id.modeanak/app.apk"),
+                    "application/vnd.android.package-archive",
+                ),
+            )
+        return Scan(
+            browsers = handlers(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")).addCategory(Intent.CATEGORY_BROWSABLE)),
+            stores = stores - ctx.packageName,
+            settings = handlers(ctx, Intent(android.provider.Settings.ACTION_SETTINGS)),
+        )
+    }
+
+    fun risk(pkg: String, scan: Scan): Risk? = when {
+        pkg in STORES || pkg in scan.stores -> Risk("Toko aplikasi", "Anak bisa memasang aplikasi dan game sendiri", true)
+        pkg in SETTINGS || pkg in scan.settings -> Risk("Pengaturan", "Anak bisa mematikan perlindungan", true)
+        pkg in SHOPPING_PAY -> Risk("Belanja/bayar", "Bisa terjadi transaksi", true)
+        pkg in scan.browsers -> Risk("Browser", "Anak bisa membuka situs apa saja")
+        pkg in FILES -> Risk("File", "Bisa membuka file APK")
+        pkg in SOCIAL -> Risk("Chat/sosmed", "Berisi percakapan dan akun milik orang tua")
         else -> null
     }
 
+    /** Dikunci otomatis di mode "Semua aplikasi", termasuk installer yang tidak punya ikon. */
+    fun defaultBlocked(scan: Scan): Set<String> = STORES + SETTINGS + SHOPPING_PAY + scan.stores + scan.settings
+
+    fun rules(ctx: Context, prefs: Prefs, scan: Scan = scan(ctx)): AppRules = AppRules(
+        mode = prefs.appMode,
+        listed = prefs.allowedPackages,
+        defaultBlocked = defaultBlocked(scan),
+        blocked = prefs.blockedPackages,
+        unblocked = prefs.unblockedPackages,
+    )
+
     @Suppress("DEPRECATION")
-    fun browsers(ctx: Context): Set<String> {
-        val i = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")).addCategory(Intent.CATEGORY_BROWSABLE)
-        return ctx.packageManager.queryIntentActivities(i, PackageManager.MATCH_ALL)
+    private fun handlers(ctx: Context, i: Intent): Set<String> = try {
+        ctx.packageManager.queryIntentActivities(i, PackageManager.MATCH_ALL)
             .map { it.activityInfo.packageName }.toSet()
+    } catch (e: Exception) {
+        emptySet()
     }
 
     @Suppress("DEPRECATION")

@@ -17,6 +17,8 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inputmethod.InputMethodManager
 import id.modeanak.core.AppCatalog
+import id.modeanak.core.AppMode
+import id.modeanak.core.AppRules
 import id.modeanak.core.Beeper
 import id.modeanak.core.Notifications
 import id.modeanak.core.Prefs
@@ -29,7 +31,7 @@ import id.modeanak.ui.MainActivity
  * "Penjaga Akses": selama sesi aktif, menutup aplikasi yang tidak diizinkan dengan layar PIN,
  * menghitung waktu, dan memblokir YouTube Shorts. Di luar sesi tidak melakukan apa-apa.
  */
-class GuardService : AccessibilityService() {
+class GuardService : AccessibilityService(), OverlayActions {
 
     companion object {
         @Volatile
@@ -51,7 +53,7 @@ class GuardService : AccessibilityService() {
     private lateinit var overlays: OverlayController
     private lateinit var policy: AccessPolicy
     private var homePackages: Set<String> = emptySet()
-    private var allowed: Set<String> = emptySet()
+    private var rules = AppRules(AppMode.LISTED)
     private var blockShorts = true
 
     private var lastShortsCheck = 0L
@@ -99,7 +101,7 @@ class GuardService : AccessibilityService() {
     private fun refreshConfig() {
         homePackages = queryHomePackages()
         policy = AccessPolicy(packageName, homePackages, queryKeyboards())
-        allowed = prefs.allowedPackages
+        rules = AppCatalog.rules(this, prefs)
         blockShorts = prefs.blockShorts
     }
 
@@ -121,7 +123,7 @@ class GuardService : AccessibilityService() {
         val type = windowTypeOf(windowId)
         if (type != null && type != AccessibilityWindowInfo.TYPE_APPLICATION) return
         if (isLocked()) return
-        when (policy.decide(pkg, cls, allowed, session.tempAllowed)) {
+        when (policy.decide(pkg, cls, rules, session.tempAllowed)) {
             Decision.IGNORE -> Unit
             Decision.ALLOW -> {
                 overlays.hideBlock()
@@ -200,7 +202,7 @@ class GuardService : AccessibilityService() {
         if (session.timeUp || !::policy.isInitialized) return
         val pkg = activeAppPackage() ?: return
         if (pkg == packageName) return
-        when (policy.decide(pkg, null, allowed, session.tempAllowed)) {
+        when (policy.decide(pkg, null, rules, session.tempAllowed)) {
             Decision.ALLOW -> overlays.hideBlock()
             Decision.GO_KID_HOME -> {
                 overlays.hideBlock()
@@ -283,25 +285,25 @@ class GuardService : AccessibilityService() {
 
     // ---- Dipanggil dari layar overlay ----
 
-    fun blockBack() {
+    override fun blockBack() {
         performGlobalAction(GLOBAL_ACTION_BACK)
     }
 
-    fun blockHome() {
+    override fun blockHome() {
         overlays.hideBlock()
         openKidHome(force = true)
     }
 
-    fun tempAllow(pkg: String) {
+    override fun tempAllow(pkg: String) {
         session.addTempAllowed(pkg)
         overlays.hideBlock()
     }
 
-    fun extendSession(minutes: Int) {
+    override fun extendSession(minutes: Int) {
         SessionController.extend(this, minutes)
     }
 
-    fun endSession() {
+    override fun endSession() {
         SessionController.end(this)
         try {
             startActivity(

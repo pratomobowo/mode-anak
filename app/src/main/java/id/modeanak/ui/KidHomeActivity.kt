@@ -1,28 +1,19 @@
 package id.modeanak.ui
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Intent
-import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.text.TextUtils
-import android.view.Gravity
-import android.view.View
-import android.view.ViewGroup
-import android.widget.FrameLayout
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
+import android.widget.Toast
 import android.window.OnBackInvokedDispatcher
 import id.modeanak.core.AppCatalog
+import id.modeanak.core.AppMode
 import id.modeanak.core.Prefs
 import id.modeanak.core.SessionController
+import id.modeanak.core.SessionLimits
 import id.modeanak.core.SessionStore
-import id.modeanak.core.TimeText
 import id.modeanak.guard.GuardService
 
 /** Beranda anak: hanya aplikasi yang diizinkan + sisa waktu. */
@@ -31,11 +22,8 @@ class KidHomeActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var session: SessionStore
     private lateinit var prefs: Prefs
-    private lateinit var timeText: TextView
-    private lateinit var timeBar: TimeBarView
-    private lateinit var grid: LinearLayout
-    private lateinit var timeUpBox: View
-    private var shownApps: Set<String> = emptySet()
+    private lateinit var view: KidHomeView
+    private var shownKey: Any? = null
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -48,7 +36,8 @@ class KidHomeActivity : Activity() {
         super.onCreate(savedInstanceState)
         session = SessionStore(this)
         prefs = Prefs(this)
-        buildUi()
+        view = KidHomeView(this, onLaunch = { launch(it) }, onParent = { PinGate.ask(this) { parentMenu() } })
+        setContentView(view)
         if (Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { }
         }
@@ -60,9 +49,30 @@ class KidHomeActivity : Activity() {
             leave()
             return
         }
-        val apps = prefs.allowedPackages + session.tempAllowed
-        if (apps != shownApps) fillGrid(apps)
+        loadApps()
         handler.post(ticker)
+    }
+
+    /** Daftar aplikasi di beranda anak: yang dicentang (mode daftar) atau semua yang tidak dikunci. */
+    private fun loadApps() {
+        val temp = session.tempAllowed
+        val mode = prefs.appMode
+        val key = listOf(mode, prefs.allowedPackages, prefs.blockedPackages, prefs.unblockedPackages, temp)
+        if (key == shownKey) return
+        shownKey = key
+        Thread {
+            val apps = if (mode == AppMode.LISTED) {
+                (prefs.allowedPackages + temp)
+                    .filter { AppCatalog.isInstalled(this, it) }
+                    .map { KidApp(it, AppCatalog.label(this, it), AppCatalog.icon(this, it)) }
+            } else {
+                val rules = AppCatalog.rules(this, prefs)
+                AppCatalog.launchable(this)
+                    .filter { rules.allows(it.pkg) || it.pkg in temp }
+                    .map { KidApp(it.pkg, it.label, it.icon) }
+            }.sortedBy { it.label.lowercase() }
+            runOnUiThread { if (!isFinishing && !isDestroyed) view.setApps(apps) }
+        }.start()
     }
 
     override fun onPause() {
@@ -76,98 +86,6 @@ class KidHomeActivity : Activity() {
         // Tombol kembali sengaja tidak melakukan apa-apa di beranda anak.
     }
 
-    private fun buildUi() {
-        val root = FrameLayout(this).apply { setBackgroundColor(Palette.KID_BG) }
-        val page = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(28), dp(20), dp(28), dp(12))
-        }
-
-        val top = vbox(8)
-        top.addView(label("Halo! Mau main apa hari ini? 👋", 28f, Palette.TEXT, bold = true))
-        timeText = label("", 20f, Palette.PRIMARY_DARK, bold = true)
-        top.addView(timeText)
-        timeBar = TimeBarView(this)
-        top.addView(timeBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(14)))
-        page.addView(top, matchWrap())
-
-        grid = vbox(16).apply { setPadding(0, dp(24), 0, dp(24)) }
-        val scroll = ScrollView(this).apply { addView(grid, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)) }
-        page.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-
-        val parentBtn = button("🔒 Orang tua (tekan lama)", BtnStyle.GHOST) { }.apply {
-            textSize = 14f
-            alpha = 0.75f
-            setOnClickListener { android.widget.Toast.makeText(this@KidHomeActivity, "Tekan lama tombol ini", android.widget.Toast.LENGTH_SHORT).show() }
-            setOnLongClickListener {
-                PinGate.ask(this@KidHomeActivity) { parentMenu() }
-                true
-            }
-        }
-        page.addView(parentBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.END })
-
-        root.addView(page, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-
-        // Cadangan kalau Penjaga Akses mati: tetap tampilkan "waktu habis" di sini.
-        timeUpBox = vbox(16).apply {
-            gravity = Gravity.CENTER
-            setBackgroundColor(Palette.DARK_BG)
-            isClickable = true
-            visibility = View.GONE
-            addView(label("⏰", 64f, Color.WHITE).apply { gravity = Gravity.CENTER }, matchWrap())
-            addView(label("Waktu main sudah habis", 26f, Color.WHITE, bold = true).apply { gravity = Gravity.CENTER }, matchWrap())
-            addView(label("Kembalikan tablet ke orang tua ya 😊", 17f, 0xCCFFFFFF.toInt()).apply { gravity = Gravity.CENTER }, matchWrap())
-            addView(
-                button("Orang tua", BtnStyle.ON_DARK) { PinGate.ask(this@KidHomeActivity) { parentMenu() } },
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL },
-            )
-        }
-        root.addView(timeUpBox, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        root.padForSystemBars()
-        setContentView(root)
-    }
-
-    private fun fillGrid(apps: Set<String>) {
-        shownApps = apps
-        grid.removeAllViews()
-        val entries = apps.filter { AppCatalog.isInstalled(this, it) }
-            .map { AppCatalog.Entry(it, AppCatalog.label(this, it), AppCatalog.icon(this, it)) }
-            .sortedBy { it.label.lowercase() }
-        if (entries.isEmpty()) {
-            grid.addView(label("Belum ada aplikasi. Minta orang tua menambahkan dulu ya.", 18f, Palette.MUTED))
-            return
-        }
-        val widthDp = resources.configuration.screenWidthDp - 56
-        val cols = (widthDp / 150).coerceIn(3, 8)
-        entries.chunked(cols).forEach { rowItems ->
-            val row = hbox(16).apply { gravity = Gravity.TOP }
-            rowItems.forEach { row.addView(tile(it), weighted()) }
-            repeat(cols - rowItems.size) { row.addView(View(this), weighted()) }
-            grid.addView(row, matchWrap())
-        }
-    }
-
-    private fun tile(e: AppCatalog.Entry): View {
-        val t = vbox(8).apply {
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(8), dp(16), dp(8), dp(14))
-            val r = dpf(24f)
-            background = ripple(rounded(Palette.CARD, r), r)
-            isClickable = true
-            setOnClickListener { launch(e.pkg) }
-        }
-        t.addView(ImageView(this).apply { setImageDrawable(e.icon) }, LinearLayout.LayoutParams(dp(72), dp(72)))
-        t.addView(
-            label(e.label, 15f, Palette.TEXT, bold = true).apply {
-                gravity = Gravity.CENTER
-                maxLines = 2
-                ellipsize = TextUtils.TruncateAt.END
-            },
-            matchWrap(),
-        )
-        return t
-    }
-
     private fun launch(pkg: String) {
         if (session.timeUp) return
         val i = packageManager.getLaunchIntentForPackage(pkg) ?: return
@@ -176,7 +94,7 @@ class KidHomeActivity : Activity() {
             startActivity(i)
             session.recordOpened(pkg)
         } catch (e: Exception) {
-            android.widget.Toast.makeText(this, "Aplikasi tidak bisa dibuka", android.widget.Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Aplikasi tidak bisa dibuka", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -185,36 +103,28 @@ class KidHomeActivity : Activity() {
             leave()
             return
         }
-        val rem = session.remainingMs()
-        val up = session.timeUp || rem <= 0L
-        timeText.text = if (up) "Waktu habis" else "Sisa waktu: ${TimeText.remaining(rem)}"
-        timeBar.fraction = rem.toFloat() / session.totalMs().toFloat()
-        timeBar.barColor = when {
-            rem <= 60_000L -> Palette.DANGER
-            rem <= 5 * 60_000L -> Palette.WARN
-            else -> Palette.PRIMARY
-        }
-        // Kalau Penjaga Akses tidak jalan, layar ini yang menahan anak.
-        timeUpBox.visibility = if (up && GuardService.instance == null) View.VISIBLE else View.GONE
+        // Kalau Penjaga Akses tidak jalan, layar ini yang menahan anak saat waktu habis.
+        view.update(session.remainingMs(), session.totalMs(), session.timeUp, GuardService.instance == null)
     }
 
     private fun parentMenu() {
-        val options = arrayOf("Tambah 15 menit", "Tambah 30 menit", "Tambah 1 jam", "Akhiri sesi sekarang")
-        AlertDialog.Builder(this)
-            .setTitle("Pilihan orang tua")
-            .setItems(options) { _, which ->
-                when (which) {
-                    0 -> SessionController.extend(this, 15)
-                    1 -> SessionController.extend(this, 30)
-                    2 -> SessionController.extend(this, 60)
-                    3 -> {
-                        SessionController.end(this)
-                        leave(ended = true)
-                    }
-                }
-                updateTime()
+        Sheet(this)
+            .icon(Glyph.Kind.USER)
+            .eyebrow("Orang tua")
+            .title("Atur sesi.")
+            .action("Tambah 15 menit", Btn.LIME) { SessionController.extend(this, 15); updateTime() }
+            .action("Tambah 30 menit", Btn.LIME) { SessionController.extend(this, 30); updateTime() }
+            .action("Ketik waktu tambahan", Btn.OUTLINE) {
+                durationSheet("Tambah waktu", "Tambah berapa lama?", SessionLimits.MAX_EXTEND_MINUTES) {
+                    SessionController.extend(this, it)
+                    updateTime()
+                }.show()
             }
-            .setNegativeButton("Batal", null)
+            .action("Akhiri sesi sekarang", Btn.INK) {
+                SessionController.end(this)
+                leave(ended = true)
+            }
+            .action("Batal", Btn.TEXT)
             .show()
     }
 

@@ -23,6 +23,18 @@
         <intent>
             <action android:name="android.view.InputMethod" />
         </intent>
+        <!-- Toko aplikasi, installer APK, dan Pengaturan: dikunci otomatis di mode "Semua aplikasi". -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="market" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="application/vnd.android.package-archive" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.SETTINGS" />
+        </intent>
     </queries>
 
     <application

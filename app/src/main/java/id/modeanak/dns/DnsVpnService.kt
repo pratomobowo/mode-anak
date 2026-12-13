@@ -10,6 +10,7 @@ import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
 import android.system.StructPollfd
+import id.modeanak.core.AppMode
 import id.modeanak.core.DnsProviders
 import id.modeanak.core.Prefs
 import id.modeanak.core.SessionStore
@@ -87,17 +88,26 @@ class DnsVpnService : VpnService() {
             .setConfigureIntent(
                 PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE),
             )
-        // Hanya aplikasi anak yang lewat filter; aplikasi orang tua tidak terpengaruh.
-        var added = 0
-        for (pkg in prefs.allowedPackages) {
+        if (prefs.appMode == AppMode.ALL) {
+            // Mode semua aplikasi: semua lewat filter selama sesi, kecuali Mode Anak sendiri.
             try {
-                builder.addAllowedApplication(pkg)
-                added++
+                builder.addDisallowedApplication(packageName)
             } catch (e: PackageManager.NameNotFoundException) {
-                // aplikasi sudah dihapus
+                // tidak mungkin terjadi
             }
+        } else {
+            // Mode daftar: hanya aplikasi anak yang lewat filter; aplikasi orang tua tidak terpengaruh.
+            var added = 0
+            for (pkg in prefs.allowedPackages) {
+                try {
+                    builder.addAllowedApplication(pkg)
+                    added++
+                } catch (e: PackageManager.NameNotFoundException) {
+                    // aplikasi sudah dihapus
+                }
+            }
+            if (added == 0) builder.addAllowedApplication(packageName)
         }
-        if (added == 0) builder.addAllowedApplication(packageName)
 
         val pfd = try { builder.establish() } catch (e: Exception) { null }
         if (pfd == null) {

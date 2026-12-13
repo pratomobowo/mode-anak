@@ -24,6 +24,31 @@ class Prefs(context: Context) {
         get() = sp.getStringSet("allowed", emptySet())?.toSet() ?: emptySet()
         set(v) { sp.edit().putStringSet("allowed", HashSet(v)).apply() }
 
+    /** Mode akses aplikasi. Pengguna lama yang sudah mencentang aplikasi tetap di mode daftar. */
+    var appMode: AppMode
+        get() = AppMode.of(sp.getString("appMode", null))
+            ?: if (allowedPackages.isNotEmpty()) AppMode.LISTED else AppMode.ALL
+        set(v) { sp.edit().putString("appMode", v.id).apply() }
+
+    /** Mode semua aplikasi: aplikasi yang dikunci orang tua. */
+    var blockedPackages: Set<String>
+        get() = sp.getStringSet("blocked", emptySet())?.toSet() ?: emptySet()
+        set(v) { sp.edit().putStringSet("blocked", HashSet(v)).apply() }
+
+    /** Mode semua aplikasi: aplikasi berisiko yang tetap diizinkan orang tua. */
+    var unblockedPackages: Set<String>
+        get() = sp.getStringSet("unblocked", emptySet())?.toSet() ?: emptySet()
+        set(v) { sp.edit().putStringSet("unblocked", HashSet(v)).apply() }
+
+    fun saveRules(r: AppRules) {
+        sp.edit()
+            .putString("appMode", r.mode.id)
+            .putStringSet("allowed", HashSet(r.listed))
+            .putStringSet("blocked", HashSet(r.blocked))
+            .putStringSet("unblocked", HashSet(r.unblocked))
+            .apply()
+    }
+
     var defaultMinutes: Int
         get() = sp.getInt("defaultMinutes", 30)
         set(v) { sp.edit().putInt("defaultMinutes", v).apply() }

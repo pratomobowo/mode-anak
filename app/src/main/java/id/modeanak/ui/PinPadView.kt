@@ -1,10 +1,9 @@
 package id.modeanak.ui
 
 import android.content.Context
-import android.graphics.Color
-import android.graphics.Typeface
-import android.util.TypedValue
 import android.view.Gravity
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -21,25 +20,18 @@ class PinPadView(
 ) : LinearLayout(ctx) {
 
     private val entered = StringBuilder()
-    private val titleView: TextView
-    private val dotsView: TextView
-    private val errorView: TextView
-    private val grid: LinearLayout
-    private val fg = if (onDark) Color.WHITE else Palette.TEXT
+    private val fg = if (onDark) Palette.WHITE else Palette.INK
+    private val titleView: TextView = ctx.text("Masukkan PIN orang tua", 19f, fg, W.BOLD, -0.01f).apply { gravity = Gravity.CENTER }
+    private val dots = DotsView(ctx, onDark)
+    private val errorView: TextView = ctx.text(" ", 13.5f, if (onDark) 0xFFFF9C85.toInt() else Palette.DANGER, W.MED).apply { gravity = Gravity.CENTER }
+    private val grid = LinearLayout(ctx).apply { orientation = VERTICAL }
 
     init {
         orientation = VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
-        titleView = ctx.label("Masukkan PIN orang tua", 20f, fg, bold = true).apply { gravity = Gravity.CENTER }
-        dotsView = ctx.label("", 30f, fg).apply {
-            gravity = Gravity.CENTER
-            letterSpacing = 0.3f
-        }
-        errorView = ctx.label("", 15f, if (onDark) 0xFFFFB4AB.toInt() else Palette.DANGER).apply { gravity = Gravity.CENTER }
-        grid = LinearLayout(ctx).apply { orientation = VERTICAL }
         addView(titleView, matchWrap())
-        addView(dotsView, matchWrap().apply { topMargin = ctx.dp(8) })
-        addView(errorView, matchWrap().apply { topMargin = ctx.dp(4); bottomMargin = ctx.dp(8) })
+        addView(dots, wrap().apply { topMargin = ctx.dp(18); gravity = Gravity.CENTER_HORIZONTAL })
+        addView(errorView, matchWrap().apply { topMargin = ctx.dp(12); bottomMargin = ctx.dp(10) })
         addView(grid, wrap())
         buildKeys()
         updateDots()
@@ -50,13 +42,15 @@ class PinPadView(
     fun showError(message: String) {
         errorView.text = message
         entered.clear()
+        dots.error = true
         updateDots()
         buildKeys()
     }
 
     fun clear() {
         entered.clear()
-        errorView.text = ""
+        errorView.text = " "
+        dots.error = false
         updateDots()
     }
 
@@ -67,7 +61,7 @@ class PinPadView(
             listOf(digits[0], digits[1], digits[2]),
             listOf(digits[3], digits[4], digits[5]),
             listOf(digits[6], digits[7], digits[8]),
-            listOf("⌫", digits[9], "✓"),
+            listOf(DEL, digits[9], OK),
         )
         for (row in rows) {
             val r = LinearLayout(context).apply { orientation = HORIZONTAL }
@@ -76,37 +70,16 @@ class PinPadView(
         }
     }
 
-    private fun key(k: String): TextView {
-        val ctx = context
-        val isAction = k == "⌫" || k == "✓"
-        val bg = when {
-            k == "✓" -> Palette.PRIMARY
-            onDark -> 0x22FFFFFF
-            else -> 0xFFEDF2EF.toInt()
-        }
-        val color = if (k == "✓") Color.WHITE else fg
-        return TextView(ctx).apply {
-            text = k
-            gravity = Gravity.CENTER
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (isAction) 24f else 28f)
-            setTextColor(color)
-            typeface = Typeface.DEFAULT_BOLD
-            val r = ctx.dpf(18f)
-            background = ripple(rounded(bg, r), r)
-            isClickable = true
-            isFocusable = true
-            layoutParams = LayoutParams(ctx.dp(84), ctx.dp(66)).apply { setMargins(ctx.dp(6), ctx.dp(6), ctx.dp(6), ctx.dp(6)) }
-            setOnClickListener { press(k) }
-        }
-    }
+    private fun key(k: String): FrameLayout = context.padKey(k, onDark, 74) { press(k) }
 
     private fun press(k: String) {
         when (k) {
-            "⌫" -> if (entered.isNotEmpty()) entered.deleteCharAt(entered.length - 1)
-            "✓" -> { submit(); return }
+            DEL -> if (entered.isNotEmpty()) entered.deleteCharAt(entered.length - 1)
+            OK -> { submit(); return }
             else -> if (entered.length < 6) entered.append(k)
         }
-        errorView.text = ""
+        errorView.text = " "
+        dots.error = false
         updateDots()
         if (autoSubmitLength > 0 && entered.length == autoSubmitLength) submit()
     }
@@ -123,11 +96,56 @@ class PinPadView(
     }
 
     private fun updateDots() {
-        val n = entered.length
-        dotsView.text = if (autoSubmitLength > 0) {
-            "●".repeat(n) + "○".repeat((autoSubmitLength - n).coerceAtLeast(0))
-        } else {
-            if (n == 0) "– – – –" else "●".repeat(n)
+        dots.count = if (autoSubmitLength > 0) autoSubmitLength else maxOf(4, minOf(6, entered.length + 1))
+        dots.filled = entered.length
+    }
+
+    private companion object {
+        const val DEL = PAD_DEL
+        const val OK = PAD_OK
+    }
+}
+
+const val PAD_DEL = "del"
+const val PAD_OK = "ok"
+
+/** Tombol bulat papan angka (papan PIN dan papan durasi). */
+fun Context.padKey(k: String, onDark: Boolean, sizeDp: Int, onPress: () -> Unit): FrameLayout {
+    val fg = if (onDark) Palette.WHITE else Palette.INK
+    val size = dp(sizeDp)
+    val mh = dp(sizeDp / 8)
+    val mv = dp(sizeDp / 10)
+    val box = FrameLayout(this).apply {
+        layoutParams = LinearLayout.LayoutParams(size, size).apply { setMargins(mh, mv, mh, mv) }
+        isClickable = true
+        isFocusable = true
+        setOnClickListener { onPress() }
+    }
+    val r = size / 2f
+    val glyphPx = dp((sizeDp * 0.38f).toInt())
+    when (k) {
+        PAD_OK -> {
+            box.background = ripple(rounded(Palette.LIME, r), r)
+            box.addView(ImageView(this).apply {
+                setImageDrawable(Glyph(Glyph.Kind.CHECK, Palette.INK, dpf(2.6f), glyphPx))
+                scaleType = ImageView.ScaleType.CENTER
+            })
+        }
+        PAD_DEL -> {
+            box.background = ripple(rounded(0, r), r, if (onDark) 0x33FFFFFF else 0x1F000000)
+            box.addView(ImageView(this).apply {
+                setImageDrawable(Glyph(Glyph.Kind.BACKSPACE, fg, dpf(2f), glyphPx))
+                scaleType = ImageView.ScaleType.CENTER
+            })
+        }
+        else -> {
+            val bg = if (onDark) Palette.WHITE_12 else Palette.SUNKEN
+            box.background = ripple(rounded(bg, r), r, if (onDark) 0x33FFFFFF else 0x1F000000)
+            box.addView(
+                text(k, sizeDp * 0.38f, fg, W.BOLD, 0f, 1f).apply { gravity = Gravity.CENTER },
+                FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT),
+            )
         }
     }
+    return box
 }

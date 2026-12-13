@@ -7,6 +7,20 @@ import org.junit.Test
 
 class CoreLogicTest {
     @Test
+    fun durationInputReadsLikeATimer() {
+        assertEquals(0, DurationInput.minutes(""))
+        assertEquals(5, DurationInput.minutes("5"))
+        assertEquals(45, DurationInput.minutes("45"))
+        assertEquals(90, DurationInput.minutes("90"))
+        assertEquals(90, DurationInput.minutes("130"))
+        assertEquals(120, DurationInput.minutes("200"))
+        assertEquals(1 to 30, DurationInput.parts("130"))
+        assertEquals("Minimal 5 menit", DurationInput.problem(3, 5, 360))
+        assertEquals("Maksimal 6 jam", DurationInput.problem(400, 5, 360))
+        assertEquals(null, DurationInput.problem(90, 5, 360))
+    }
+
+    @Test
     fun pinHashVerifies() {
         val salt = PinHasher.newSalt()
         val h = PinHasher.hash("1234", salt)

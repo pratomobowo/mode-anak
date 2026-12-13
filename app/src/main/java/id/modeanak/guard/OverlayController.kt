@@ -10,10 +10,13 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.TextView
 import id.modeanak.R
+import id.modeanak.ui.Glyph
+import id.modeanak.ui.Palette
+import id.modeanak.ui.W
 import id.modeanak.ui.dp
 import id.modeanak.ui.dpf
-import id.modeanak.ui.label
 import id.modeanak.ui.rounded
+import id.modeanak.ui.text
 
 /**
  * Menampilkan layar di atas aplikasi lain lewat jendela aksesibilitas
@@ -79,10 +82,13 @@ class OverlayController(private val guard: GuardService) {
 
     fun showBanner(text: String, durationMs: Long = 4500L) {
         hideBanner()
-        val tv: TextView = ctx.label(text, 18f, 0xFFFFFFFF.toInt(), bold = true).apply {
-            background = rounded(0xEE1F5A41.toInt(), ctx.dpf(28f))
-            setPadding(ctx.dp(24), ctx.dp(14), ctx.dp(24), ctx.dp(14))
-            gravity = Gravity.CENTER
+        val tv: TextView = ctx.text(text, 16f, Palette.WHITE, W.SEMI).apply {
+            background = rounded(Palette.INK, ctx.dpf(999f))
+            setPadding(ctx.dp(22), ctx.dp(14), ctx.dp(26), ctx.dp(14))
+            gravity = Gravity.CENTER_VERTICAL
+            setCompoundDrawablesRelative(Glyph(Glyph.Kind.CLOCK, Palette.LIME, ctx.dpf(2f), ctx.dp(20)), null, null, null)
+            compoundDrawablePadding = ctx.dp(10)
+            elevation = ctx.dpf(8f)
         }
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
