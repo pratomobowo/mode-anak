@@ -1,4 +1,4 @@
-# Mode Anak (MVP 0.5.0)
+# Mode Anak (MVP 0.6.0)
 
 Aplikasi Android untuk meminjamkan tablet/HP orang tua ke anak dengan aman. Dibuat untuk pemakaian keluarga, diuji untuk Xiaomi Pad 7 (HyperOS 3) dan HP Android lain seperti Pixel (Android 13–16).
 
@@ -26,7 +26,7 @@ Semua data (PIN yang di-hash, daftar aplikasi, riwayat) hanya disimpan di tablet
 
 | Path | Isi |
 |---|---|
-| `dist/ModeAnak-0.5.0.apk` | APK siap pasang |
+| `dist/ModeAnak-0.6.0.apk` | APK siap pasang |
 | `dist/preview/` | Cuplikan tampilan |
 | `dist/install.sh`, `dist/install.bat` | Skrip pasang lewat kabel USB (ADB) |
 | `app/` | Kode sumber (Kotlin, tanpa library tambahan; font Plus Jakarta Sans, lisensi OFL di `licenses/`) |
@@ -42,8 +42,13 @@ Cara ini mencegah Android memberi label "setelan dibatasi", jadi Penjaga Akses b
 1. Di tablet, buka **Setelan → Tentang tablet**, lalu ketuk **Versi OS** 7 kali sampai muncul "Anda sekarang developer".
 2. Buka **Setelan → Setelan tambahan → Opsi pengembang**. Aktifkan **Debugging USB**. Kalau ada, aktifkan juga **Instal via USB**.
 3. Di laptop, unduh **SDK Platform-Tools** dari developer.android.com.
-4. Sambungkan tablet ke laptop, lalu jalankan `dist/install.sh` (macOS/Linux) atau `dist/install.bat` (Windows). Bisa juga manual: `adb install -r ModeAnak-0.5.0.apk`.
-5. Setelah terpasang, **Debugging USB boleh dimatikan lagi**.
+4. Sambungkan tablet ke laptop, lalu jalankan `dist/install.sh` (macOS/Linux) atau `dist/install.bat` (Windows). Skrip ini juga memberi izin supaya **Penjaga Akses menyala otomatis** saat sesi dimulai. Bisa juga manual:
+   ```
+   adb install -r ModeAnak-0.6.0.apk
+   adb shell pm grant id.modeanak android.permission.WRITE_SECURE_SETTINGS
+   ```
+   Di Xiaomi, perintah kedua butuh **Debugging USB (Setelan keamanan)** aktif di Opsi pengembang.
+5. Setelah terpasang, **Debugging USB boleh dimatikan lagi**. Izinnya tetap tersimpan sampai Mode Anak dihapus.
 
 ### Cara B: salin APK ke tablet lalu pasang langsung
 
@@ -54,7 +59,7 @@ Cara ini mencegah Android memberi label "setelan dibatasi", jadi Penjaga Akses b
 
 1. Buka **Mode Anak**, lalu buat **PIN orang tua** (4–6 angka). Jangan beri tahu anak. Posisi angka di papan PIN diacak setiap kali tampil, supaya anak tidak bisa menghafal gerakan jari orang tua.
 2. Ikuti daftar **Persiapan** di beranda:
-   - **Penjaga Akses** (wajib): Aksesibilitas → Aplikasi terunduh → "Mode Anak – Penjaga Akses" → aktifkan.
+   - **Penjaga Akses** (wajib, sekali di awal): Aksesibilitas → Aplikasi terunduh → "Mode Anak – Penjaga Akses" → aktifkan.
    - **Aplikasi untuk anak** (opsional di mode Semua aplikasi): kunci aplikasi yang tidak boleh dibuka, atau ganti ke mode **Hanya yang dipilih**.
    - **Filter iklan**: izinkan VPN lokal. Selama sesi akan muncul ikon kunci 🔑, itu normal.
    - **Akses Jangan Ganggu**.
@@ -88,6 +93,9 @@ Cara ini mencegah Android memberi label "setelan dibatasi", jadi Penjaga Akses b
   - Anak yang sangat paham bisa me-restart ke **Safe Mode**, karena aplikasi pihak ketiga mati di mode itu. Untuk usia 5–8 tahun ini jarang.
   - Perlindungan penuh hanya bisa lewat Device Owner atau Family Link di perangkat anak sendiri.
 - **Private DNS**: kalau diatur ke nama host tertentu (Setelan → Koneksi → DNS pribadi), filter VPN bisa terlewati. Biarkan di **Otomatis** atau **Mati**.
+- **Aplikasi bank** (BCA mobile, dll.) menolak jalan kalau ada layanan Aksesibilitas aktif. Karena itu Penjaga Akses **hanya menyala selama sesi** dan mematikan dirinya sendiri setelah sesi selesai (bisa diubah di Pengaturan → Penjaga Akses).
+  - Dengan izin dari `adb shell pm grant ...` (lihat Cara A), penjaga menyala lagi otomatis saat sesi dimulai.
+  - Tanpa izin itu, Mode Anak meminta orang tua menyalakannya di Aksesibilitas setiap kali memulai sesi.
 - **VPN lain** (misalnya VPN kantor) akan tergantikan selama sesi anak berjalan.
 - **Deteksi Shorts** bergantung pada ID tampilan di aplikasi YouTube. Kalau YouTube mengubah tampilannya, deteksi perlu diperbarui. Untuk anak 5–8 tahun, **YouTube Kids** lebih aman.
 

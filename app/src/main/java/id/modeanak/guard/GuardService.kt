@@ -63,6 +63,13 @@ class GuardService : AccessibilityService(), OverlayActions {
     private var lastVpnCheck = 0L
     private var focusRequest: AudioFocusRequest? = null
 
+    /** Di luar sesi penjaga mematikan dirinya, supaya aplikasi bank (BCA, dll.) tidak menolak jalan. */
+    private val autoOff = Runnable {
+        if (::session.isInitialized && !session.active && prefs.guardOnlyInSession) {
+            try { disableSelf() } catch (e: Exception) { }
+        }
+    }
+
     private val tick = object : Runnable {
         override fun run() {
             onTick()
@@ -76,6 +83,7 @@ class GuardService : AccessibilityService(), OverlayActions {
         session = SessionStore(this)
         overlays = OverlayController(this)
         instance = this
+        prefs.guardSetupDone = true
         onSessionChanged()
     }
 
@@ -83,6 +91,7 @@ class GuardService : AccessibilityService(), OverlayActions {
     fun onSessionChanged() {
         if (!::session.isInitialized) return
         handler.removeCallbacks(tick)
+        handler.removeCallbacks(autoOff)
         if (session.active) {
             refreshConfig()
             if (!session.timeUp) {
@@ -95,6 +104,10 @@ class GuardService : AccessibilityService(), OverlayActions {
         } else {
             overlays.hideAll()
             releaseAudioFocus()
+            if (prefs.guardOnlyInSession) {
+                val hold = (prefs.guardHoldUntil - System.currentTimeMillis()).coerceIn(0L, 15 * 60_000L)
+                handler.postDelayed(autoOff, hold + 1500L)
+            }
         }
     }
 
@@ -379,6 +392,7 @@ class GuardService : AccessibilityService(), OverlayActions {
 
     private fun cleanup() {
         handler.removeCallbacks(tick)
+        handler.removeCallbacks(autoOff)
         if (::overlays.isInitialized) overlays.hideAll()
         releaseAudioFocus()
         if (instance === this) instance = null

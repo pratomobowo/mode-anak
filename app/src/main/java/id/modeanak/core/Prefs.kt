@@ -79,6 +79,21 @@ class Prefs(context: Context) {
         set(v) { sp.edit().putLong("lockoutUntil", v).commit() }
 
     /** Orang tua sudah menandai langkah HyperOS (autostart, baterai, pop-up) selesai. */
+    /** Penjaga Akses hanya menyala selama sesi, supaya aplikasi bank tetap bisa dibuka di luar sesi. */
+    var guardOnlyInSession: Boolean
+        get() = sp.getBoolean("guardOnlyInSession", true)
+        set(v) { sp.edit().putBoolean("guardOnlyInSession", v).apply() }
+
+    /** Penjaga Akses pernah berhasil dinyalakan (izin setelan terbatas sudah beres). */
+    var guardSetupDone: Boolean
+        get() = sp.getBoolean("guardSetupDone", false)
+        set(v) { sp.edit().putBoolean("guardSetupDone", v).apply() }
+
+    /** Jam (ms) sampai kapan penjaga dibiarkan menyala walau belum ada sesi (orang tua sedang menyiapkan). */
+    var guardHoldUntil: Long
+        get() = sp.getLong("guardHoldUntil", 0L)
+        set(v) { sp.edit().putLong("guardHoldUntil", v).apply() }
+
     var hyperosDone: Boolean
         get() = sp.getBoolean("hyperosDone", false)
         set(v) { sp.edit().putBoolean("hyperosDone", v).apply() }

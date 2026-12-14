@@ -24,6 +24,7 @@ import id.modeanak.core.SessionStore
 import id.modeanak.core.TimeText
 import id.modeanak.guard.AdminReceiver
 import id.modeanak.guard.GuardService
+import id.modeanak.guard.GuardSwitch
 
 /** Beranda orang tua: atur durasi, cek persiapan, mulai sesi. */
 class MainActivity : Activity() {
@@ -37,6 +38,7 @@ class MainActivity : Activity() {
     private lateinit var prefs: Prefs
     private var minutes = 30
     private var startAfterVpn = false
+    private var startAfterGuard = false
     private var createPinSheet: Sheet? = null
     private var restrictedSheet: Sheet? = null
     /** Orang tua baru saja dikirim ke halaman Aksesibilitas; cek hasilnya saat kembali. */
@@ -76,6 +78,11 @@ class MainActivity : Activity() {
             awaitingGuard = false
             if (GuardService.isEnabled(this)) {
                 restrictedSheet?.dismiss()
+                if (startAfterGuard) {
+                    startAfterGuard = false
+                    startSession()
+                    return
+                }
                 Toast.makeText(this, "Penjaga Akses aktif.", Toast.LENGTH_SHORT).show()
             } else if (DeviceInfo.hasRestrictedSettings && restrictedSheet?.isShowing != true) {
                 restrictedSheet = restrictedSettingSheet(
@@ -115,10 +122,18 @@ class MainActivity : Activity() {
 
     private fun steps(): List<StepUi> {
         val list = mutableListOf<StepUi>()
+        val guardOn = GuardService.isEnabled(this)
+        val onlyInSession = prefs.guardOnlyInSession
+        val guardReady = guardOn || (onlyInSession && prefs.guardSetupDone)
         list += StepUi(
             Glyph.Kind.SHIELD, "Penjaga Akses",
-            "Menjaga aplikasi, waktu, dan Shorts selama sesi.",
-            GuardService.isEnabled(this), true, "Aktifkan",
+            when {
+                !guardReady -> "Menjaga aplikasi, waktu, dan Shorts selama sesi."
+                !onlyInSession -> "Aktif. Menjaga aplikasi, waktu, dan Shorts selama sesi."
+                GuardSwitch.canSwitch(this) -> "Siap. Menyala otomatis saat sesi, aplikasi bank tetap jalan."
+                else -> "Siap. Dinyalakan saat sesi dimulai, aplikasi bank tetap jalan."
+            },
+            guardReady, true, "Aktifkan",
         ) { openAccessibility() }
         val openApps = { PinGate.ask(this) { startActivity(Intent(this, AppPickerActivity::class.java)) } }
         if (prefs.appMode == AppMode.ALL) {
@@ -200,6 +215,11 @@ class MainActivity : Activity() {
     }
 
     private fun startSession() {
+        // Di luar sesi penjaga mati (supaya aplikasi bank jalan). Nyalakan lagi sebelum sesi dimulai.
+        if (!GuardService.isEnabled(this) && !GuardSwitch.enable(this)) {
+            askGuardOn()
+            return
+        }
         prefs.defaultMinutes = minutes
         SessionController.start(this, minutes)
         Toast.makeText(this, "Mode Anak dimulai: ${TimeText.minutesLabel(minutes)}", Toast.LENGTH_SHORT).show()
@@ -260,7 +280,27 @@ class MainActivity : Activity() {
     }
 
     private fun goToAccessibility() {
+        // Orang tua sedang menyiapkan sesi: penjaga jangan langsung mati sendiri.
+        prefs.guardHoldUntil = System.currentTimeMillis() + 10 * 60_000L
         awaitingGuard = safeStart(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+    }
+
+    private fun askGuardOn() {
+        Sheet(this)
+            .icon(Glyph.Kind.SHIELD)
+            .eyebrow("Sebelum mulai")
+            .title("Nyalakan Penjaga Akses.")
+            .message(
+                "Supaya aplikasi bank tetap bisa dibuka, penjaga hanya menyala selama sesi. " +
+                    "Buka Aksesibilitas, pilih Mode Anak, lalu nyalakan. Setelah kembali ke sini, sesi langsung dimulai.",
+            )
+            .note("Biar menyala otomatis tanpa langkah ini, lihat Pengaturan → Penjaga Akses.")
+            .action("Buka Aksesibilitas") {
+                startAfterGuard = true
+                goToAccessibility()
+            }
+            .action("Batal", Btn.TEXT) { startAfterGuard = false }
+            .show()
     }
 
     private fun showHyperOsSteps() {

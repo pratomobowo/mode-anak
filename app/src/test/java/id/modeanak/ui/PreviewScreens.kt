@@ -167,7 +167,7 @@ abstract class PreviewScreens(device: DeviceConfig) {
 
     @Test
     fun h_settings() {
-        val s = SettingsState(adFilter = true, provider = "adguard_family", blockShorts = true, useDnd = true, adminActive = true)
+        val s = SettingsState(adFilter = true, provider = "adguard_family", blockShorts = true, useDnd = true, adminActive = true, xiaomi = true)
         snapScroll { ctx.buildSettingsPage(s, SettingsActions({}, {}, {}, {}, {}, {}, {})) }
     }
 

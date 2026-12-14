@@ -11,11 +11,14 @@ import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Switch
+import android.widget.TextView
 import android.widget.Toast
 import id.modeanak.BuildConfig
 import id.modeanak.core.DnsProviders
 import id.modeanak.core.Prefs
 import id.modeanak.guard.AdminReceiver
+import id.modeanak.guard.GuardService
+import id.modeanak.guard.GuardSwitch
 
 data class SettingsState(
     val adFilter: Boolean,
@@ -23,6 +26,9 @@ data class SettingsState(
     val blockShorts: Boolean,
     val useDnd: Boolean,
     val adminActive: Boolean,
+    val guardOnlyInSession: Boolean = true,
+    val guardAuto: Boolean = false,
+    val xiaomi: Boolean = false,
 )
 
 class SettingsActions(
@@ -33,6 +39,7 @@ class SettingsActions(
     val onChangePin: () -> Unit,
     val onRemoveAdmin: () -> Unit,
     val onBack: () -> Unit,
+    val onGuardOnlyInSession: (Boolean) -> Unit = {},
 )
 
 fun Context.buildSettingsPage(s: SettingsState, a: SettingsActions): View {
@@ -74,6 +81,47 @@ fun Context.buildSettingsPage(s: SettingsState, a: SettingsActions): View {
     )
     col.addView(prot, matchWrap())
 
+    // Penjaga Akses
+    col.addView(eyebrow("Penjaga Akses"))
+    val guard = surface(16, 22, 28f)
+    guard.addView(
+        settingRow(
+            Glyph.Kind.SHIELD, "Hanya nyala selama sesi",
+            "Di luar sesi penjaga mati, jadi aplikasi bank seperti BCA tetap bisa dibuka.",
+            styledSwitch(s.guardOnlyInSession, a.onGuardOnlyInSession),
+        ),
+        matchWrap(),
+    )
+    if (s.guardOnlyInSession) {
+        guard.addView(divider())
+        guard.addView(
+            settingRow(
+                Glyph.Kind.BOLT, "Menyala otomatis",
+                if (s.guardAuto) {
+                    "Penjaga menyala sendiri saat sesi dimulai."
+                } else {
+                    "Belum aktif. Tiap mulai sesi, penjaga dinyalakan sekali di Aksesibilitas."
+                },
+                if (s.guardAuto) tag("Aktif", Palette.LIME, Palette.INK) else tag("Belum", Palette.SUNKEN, Palette.MUTED),
+            ),
+            matchWrap(),
+        )
+        if (!s.guardAuto) {
+            guard.addView(
+                body("Biar otomatis, sambungkan $deviceNoun ke laptop (Debugging USB aktif), lalu jalankan sekali:", 13.5f),
+                matchWrap(),
+            )
+            guard.addView(codeBox(GuardSwitch.ADB_GRANT), matchWrap())
+            if (s.xiaomi) {
+                guard.addView(
+                    body("Xiaomi: nyalakan juga \"Debugging USB (Setelan keamanan)\" di Opsi pengembang.", 12.5f, Palette.FAINT),
+                    matchWrap(),
+                )
+            }
+        }
+    }
+    col.addView(guard, matchWrap())
+
     // Keamanan
     col.addView(eyebrow("Keamanan"))
     val sec = surface(18, 22, 28f)
@@ -106,6 +154,17 @@ fun Context.buildSettingsPage(s: SettingsState, a: SettingsActions): View {
     )
     col.addView(about, matchWrap())
     return p.root
+}
+
+/** Perintah yang bisa disalin (teks monospace, bisa dipilih). */
+private fun Context.codeBox(code: String): TextView = TextView(this).apply {
+    text = code
+    typeface = android.graphics.Typeface.MONOSPACE
+    textSize = 12.5f
+    setTextColor(Palette.INK)
+    setTextIsSelectable(true)
+    background = rounded(Palette.SUNKEN, dpf(14f))
+    setPadding(dp(14), dp(12), dp(14), dp(12))
 }
 
 fun Context.checkDot(checked: Boolean): ImageView = ImageView(this).apply {
@@ -153,7 +212,12 @@ class SettingsActivity : Activity() {
     private fun render() {
         val dpm = getSystemService(DevicePolicyManager::class.java)
         val admin = ComponentName(this, AdminReceiver::class.java)
-        val state = SettingsState(prefs.adFilterEnabled, prefs.dnsProvider, prefs.blockShorts, prefs.useDnd, dpm.isAdminActive(admin))
+        val state = SettingsState(
+            prefs.adFilterEnabled, prefs.dnsProvider, prefs.blockShorts, prefs.useDnd, dpm.isAdminActive(admin),
+            guardOnlyInSession = prefs.guardOnlyInSession,
+            guardAuto = GuardSwitch.canSwitch(this),
+            xiaomi = DeviceInfo.isXiaomi,
+        )
         val actions = SettingsActions(
             onAdFilter = { prefs.adFilterEnabled = it; render() },
             onProvider = {
@@ -176,6 +240,12 @@ class SettingsActivity : Activity() {
                 }
             },
             onBack = { finish() },
+            onGuardOnlyInSession = {
+                prefs.guardOnlyInSession = it
+                // Langsung berlaku: di luar sesi, penjaga mematikan dirinya.
+                GuardService.instance?.onSessionChanged()
+                render()
+            },
         )
         // Pertahankan posisi gulir saat halaman digambar ulang.
         val oldScroll = (window.decorView.findViewById<View>(android.R.id.content) as? android.view.ViewGroup)
