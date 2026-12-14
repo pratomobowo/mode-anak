@@ -300,7 +300,7 @@ fun View.padForSystemBars(extraDp: Int = 0) {
     val extra = context.dp(extraDp)
     setOnApplyWindowInsetsListener { v, insets ->
         if (Build.VERSION.SDK_INT >= 30) {
-            val i = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            val i = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
             v.setPadding(i.left + extra, i.top + extra, i.right + extra, i.bottom + extra)
         } else {
             v.setPadding(
@@ -456,4 +456,54 @@ class FlowLayout(ctx: Context, private val hGap: Int, private val vGap: Int) : V
             rowH = maxOf(rowH, c.measuredHeight)
         }
     }
+}
+
+/**
+ * Kolom cari berbentuk pil dengan tombol hapus. [onChange] menerima teks yang sudah di-trim dan huruf kecil.
+ */
+fun Context.searchField(hint: String, heightDp: Int = 54, textSizeSp: Float = 15.5f, onChange: (String) -> Unit): LinearLayout {
+    val box = hbox(10).apply {
+        background = rounded(Palette.SURFACE, dpf(999f), Palette.LINE, dp(1))
+        setPadding(dp(18), 0, dp(8), 0)
+        minimumHeight = dp(heightDp)
+    }
+    box.addView(ImageView(this).apply { setImageDrawable(Glyph(Glyph.Kind.SEARCH, Palette.MUTED, dpf(2f), dp(20))) })
+    val input = android.widget.EditText(this).apply {
+        this.hint = hint
+        setHintTextColor(Palette.FAINT)
+        setTextColor(Palette.INK)
+        textSize = textSizeSp
+        typeface = Fonts.get(this@searchField, W.MED)
+        setSingleLine()
+        imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+        background = null
+        setPadding(0, dp(12), 0, dp(12))
+    }
+    box.addView(input, weighted())
+    val clear = ImageView(this).apply {
+        val r = dpf(19f)
+        background = ripple(rounded(Palette.SUNKEN, r), r)
+        setImageDrawable(Glyph(Glyph.Kind.CLOSE, Palette.INK, dpf(2f), dp(16)))
+        scaleType = ImageView.ScaleType.CENTER
+        contentDescription = "Hapus pencarian"
+        visibility = View.GONE
+        setOnClickListener { input.setText("") }
+    }
+    box.addView(clear, LinearLayout.LayoutParams(dp(38), dp(38)))
+    input.addTextChangedListener(object : android.text.TextWatcher {
+        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+        override fun afterTextChanged(s: android.text.Editable?) {
+            clear.visibility = if (s.isNullOrEmpty()) View.GONE else View.VISIBLE
+            onChange(s?.toString()?.trim()?.lowercase() ?: "")
+        }
+    })
+    box.tag = input
+    input.setOnEditorActionListener { v, _, _ ->
+        v.clearFocus()
+        (getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+            .hideSoftInputFromWindow(v.windowToken, 0)
+        true
+    }
+    return box
 }

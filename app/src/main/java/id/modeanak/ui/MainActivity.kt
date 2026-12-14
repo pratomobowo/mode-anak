@@ -124,7 +124,7 @@ class MainActivity : Activity() {
         if (prefs.appMode == AppMode.ALL) {
             list += StepUi(
                 Glyph.Kind.APPS, "Aplikasi untuk anak",
-                "Semua boleh, kecuali toko aplikasi, Pengaturan, dan belanja.",
+                "Semua boleh, kecuali toko aplikasi, Pengaturan, serta bank & belanja.",
                 true, false, null,
             ) { openApps() }
         } else {

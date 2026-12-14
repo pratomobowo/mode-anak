@@ -103,11 +103,26 @@ abstract class PreviewScreens(device: DeviceConfig) {
         paparazzi.snapshot(v)
     }
 
+    private val moreApps = listOf(
+        "Layanan Digital Kota Contoh" to 0xFFE53935.toInt(), "Kalkulator" to 0xFF2E7D32.toInt(),
+        "Kamera" to 0xFF455A64.toInt(), "Kalender" to 0xFF1E88E5.toInt(), "Canva" to 0xFF7C4DFF.toInt(),
+        "Chrome" to 0xFF4285F4.toInt(), "Duolingo" to 0xFF58CC02.toInt(),
+    )
+
     @Test
     fun d_kidHomeLastMinutes() {
         val v = KidHomeView(ctx, {}, {})
-        v.setApps(sampleApps.map { (n, c) -> KidApp(n, n, FakeIcon(c, n.first())) })
+        v.setApps((sampleApps + moreApps).sortedBy { it.first }.map { (n, c) -> KidApp(n, n, FakeIcon(c, n.first())) })
         v.update(4 * 60_000L, 45 * 60_000L, timeUp = false, showLockFallback = false)
+        paparazzi.snapshot(v)
+    }
+
+    @Test
+    fun d2_kidHomeSearch() {
+        val v = KidHomeView(ctx, {}, {})
+        v.setApps((sampleApps + moreApps).sortedBy { it.first }.map { (n, c) -> KidApp(n, n, FakeIcon(c, n.first())) })
+        v.update(24 * 60_000L, 45 * 60_000L, timeUp = false, showLockFallback = false)
+        v.setQuery("ka")
         paparazzi.snapshot(v)
     }
 
@@ -129,11 +144,12 @@ abstract class PreviewScreens(device: DeviceConfig) {
             PickerApp("settings", "Setelan", FakeIcon(0xFF607D8B.toInt(), 'S'), AppCatalog.Risk("Pengaturan", "", true)),
             PickerApp("chrome", "Chrome", FakeIcon(0xFF4285F4.toInt(), 'C'), AppCatalog.Risk("Browser", "")),
             PickerApp("wa", "WhatsApp", FakeIcon(0xFF25D366.toInt(), 'W'), AppCatalog.Risk("Chat/sosmed", "")),
+            PickerApp("bank", "Mobile Banking", FakeIcon(0xFF0D47A1.toInt(), 'B'), AppCatalog.Risk("Bank/belanja", "", true)),
         )
 
     @Test
     fun g_appPicker() {
-        val rules = AppRules(AppMode.ALL, defaultBlocked = setOf("store", "settings"), blocked = setOf("Roblox"))
+        val rules = AppRules(AppMode.ALL, defaultBlocked = setOf("store", "settings", "bank"), blocked = setOf("Roblox"))
         snapScroll {
             AppPickerPage(ctx, true, rules = { rules }, onMode = {}, onToggle = {}, onBack = {})
                 .apply { setApps(pickerApps().sortedBy { it.label }) }.root

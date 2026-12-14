@@ -2,7 +2,7 @@
 REM Pasang Mode Anak ke tablet lewat kabel USB (Windows).
 REM Taruh file ini, APK, dan isi folder platform-tools (adb.exe) di folder yang sama, lalu klik dua kali.
 setlocal
-set APK=%~dp0ModeAnak-0.4.0.apk
+set APK=%~dp0ModeAnak-0.5.0.apk
 if not "%~1"=="" set APK=%~1
 where adb >nul 2>nul
 if errorlevel 1 (

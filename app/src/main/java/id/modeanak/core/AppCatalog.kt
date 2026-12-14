@@ -27,11 +27,30 @@ object AppCatalog {
         "com.mi.android.globalFileexplorer", "com.android.fileexplorer", "com.google.android.documentsui",
         "com.android.documentsui", "com.google.android.apps.nbu.files", "com.mi.android.globalfilemanager",
     )
-    private val SHOPPING_PAY = setOf(
+    /** Bank, dompet digital, investasi/pinjaman, dan belanja: bisa terjadi transaksi uang. */
+    private val MONEY = setOf(
+        // Belanja & super-app
         "com.shopee.id", "com.tokopedia.tkpd", "com.lazada.android", "com.bukalapak.android",
-        "blibli.mobile.commerce", "com.gojek.app", "com.grabtaxi.passenger", "id.dana", "ovo.id",
-        "com.telkom.mwallet", "com.shopeepay.id", "com.mipay.wallet.id",
+        "blibli.mobile.commerce", "com.gojek.app", "com.grabtaxi.passenger", "com.traveloka.android",
+        "com.zalora.android", "com.alfamart.alfagift",
+        // Dompet digital
+        "id.dana", "ovo.id", "com.telkom.mwallet", "com.shopeepay.id", "com.mipay.wallet.id", "com.gojek.gopay",
+        "id.flip", "com.paypal.android.p2pmobile", "com.google.android.apps.walletnfcrel",
+        // Bank
+        "com.bca", "com.bca.mybca.omni.android", "com.bcadigital.blu", "id.bmri.livin", "id.co.bri.brimo",
+        "src.com.bni", "id.bni.wondr", "com.bsm.activity2", "co.id.bankbsi.superapp", "com.btpn.dc",
+        "com.jago.digitalBanking", "id.co.bankbkemobile.digitalbank", "id.co.cimbniaga.mobile.android",
+        "net.myinfosys.PermataMobileX",
+        // Investasi & pinjaman
+        "com.bibit.bibitid", "com.stockbit.android", "com.finaccel.android", "io.silvrr.installment",
     )
+
+    private val MONEY_LABEL = Regex("(?i)(bank|wallet|dompet|sekuritas|investasi|kredit|pinjam|paylater|\\bpay|pay\\b)")
+    private val MONEY_PACKAGE = Regex("(?i)(bank|wallet|sekuritas|fintech|paylater|pay([._]|$))")
+
+    /** Tebakan aplikasi uang dari nama paket/label (bank, dompet digital, paylater, dll.). */
+    fun looksLikeMoney(pkg: String, label: String): Boolean =
+        pkg in MONEY || MONEY_PACKAGE.containsMatchIn(pkg) || MONEY_LABEL.containsMatchIn(label)
     private val SOCIAL = setOf(
         "com.whatsapp", "com.whatsapp.w4b", "org.telegram.messenger", "com.instagram.android",
         "com.facebook.katana", "com.facebook.orca", "com.facebook.lite", "com.zhiliaoapp.musically",
@@ -42,10 +61,10 @@ object AppCatalog {
     /** [blockedByDefault]: dikunci otomatis di mode "Semua aplikasi". */
     data class Risk(val tag: String, val detail: String, val blockedByDefault: Boolean = false)
 
-    /** Hasil pindai perangkat: browser, toko aplikasi/installer, dan aplikasi Pengaturan yang terpasang. */
-    class Scan(val browsers: Set<String>, val stores: Set<String>, val settings: Set<String>) {
+    /** Hasil pindai perangkat: browser, toko aplikasi/installer, Pengaturan, dan aplikasi uang yang terpasang. */
+    class Scan(val browsers: Set<String>, val stores: Set<String>, val settings: Set<String>, val money: Set<String>) {
         companion object {
-            val EMPTY = Scan(emptySet(), emptySet(), emptySet())
+            val EMPTY = Scan(emptySet(), emptySet(), emptySet(), emptySet())
         }
     }
 
@@ -62,13 +81,14 @@ object AppCatalog {
             browsers = handlers(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")).addCategory(Intent.CATEGORY_BROWSABLE)),
             stores = stores - ctx.packageName,
             settings = handlers(ctx, Intent(android.provider.Settings.ACTION_SETTINGS)),
+            money = launchable(ctx, withIcons = false).filter { looksLikeMoney(it.pkg, it.label) }.map { it.pkg }.toSet(),
         )
     }
 
     fun risk(pkg: String, scan: Scan): Risk? = when {
         pkg in STORES || pkg in scan.stores -> Risk("Toko aplikasi", "Anak bisa memasang aplikasi dan game sendiri", true)
         pkg in SETTINGS || pkg in scan.settings -> Risk("Pengaturan", "Anak bisa mematikan perlindungan", true)
-        pkg in SHOPPING_PAY -> Risk("Belanja/bayar", "Bisa terjadi transaksi", true)
+        pkg in MONEY || pkg in scan.money -> Risk("Bank/belanja", "Bisa terjadi transaksi uang", true)
         pkg in scan.browsers -> Risk("Browser", "Anak bisa membuka situs apa saja")
         pkg in FILES -> Risk("File", "Bisa membuka file APK")
         pkg in SOCIAL -> Risk("Chat/sosmed", "Berisi percakapan dan akun milik orang tua")
@@ -76,7 +96,7 @@ object AppCatalog {
     }
 
     /** Dikunci otomatis di mode "Semua aplikasi", termasuk installer yang tidak punya ikon. */
-    fun defaultBlocked(scan: Scan): Set<String> = STORES + SETTINGS + SHOPPING_PAY + scan.stores + scan.settings
+    fun defaultBlocked(scan: Scan): Set<String> = STORES + SETTINGS + MONEY + scan.stores + scan.settings + scan.money
 
     fun rules(ctx: Context, prefs: Prefs, scan: Scan = scan(ctx)): AppRules = AppRules(
         mode = prefs.appMode,

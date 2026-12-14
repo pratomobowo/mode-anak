@@ -2,7 +2,7 @@ package id.modeanak.core
 
 /** Cara orang tua mengatur aplikasi anak. */
 enum class AppMode(val id: String) {
-    /** Semua aplikasi boleh, kecuali toko aplikasi, pemasangan aplikasi, Pengaturan, dan belanja/bayar. */
+    /** Semua aplikasi boleh, kecuali toko aplikasi, pemasangan aplikasi, Pengaturan, serta bank & belanja. */
     ALL("all"),
 
     /** Paling ketat: hanya aplikasi yang dicentang orang tua. */
@@ -18,7 +18,7 @@ enum class AppMode(val id: String) {
  * Aplikasi mana yang boleh dibuka anak. Murni (tanpa Android), jadi bisa diuji.
  *
  * - [listed]: centangan untuk mode [AppMode.LISTED].
- * - [defaultBlocked]: dikunci otomatis di mode [AppMode.ALL] (toko aplikasi, installer, Pengaturan, belanja/bayar).
+ * - [defaultBlocked]: dikunci otomatis di mode [AppMode.ALL] (toko aplikasi, installer, Pengaturan, bank & belanja).
  * - [blocked] / [unblocked]: pengecualian dari orang tua di mode [AppMode.ALL].
  */
 data class AppRules(

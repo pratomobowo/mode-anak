@@ -26,7 +26,7 @@ class Glyph(
 
     enum class Kind {
         CHECK, ARROW_RIGHT, ARROW_LEFT, PLUS, MINUS, APPS, SLIDERS, CLOCK, LOCK, SHIELD, SHIELD_SMILE,
-        HOME, BACK, SPARK, FILTER, MOON, PLAY, BELL, USER, SEARCH, DEVICE, BOLT, TRASH, BACKSPACE, CHART, EDIT,
+        HOME, BACK, SPARK, FILTER, MOON, PLAY, BELL, USER, SEARCH, DEVICE, BOLT, TRASH, BACKSPACE, CHART, EDIT, CLOSE,
     }
 
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -204,6 +204,10 @@ class Glyph(
                 path.quadTo(7.6f, 20.5f, 9f, 20.5f); path.lineTo(15f, 20.5f)
                 path.quadTo(16.4f, 20.5f, 16.5f, 19f); path.lineTo(17.5f, 6.5f)
                 c.drawPath(path, stroke)
+            }
+            Kind.CLOSE -> {
+                line(c, 6.5f, 6.5f, 17.5f, 17.5f)
+                line(c, 17.5f, 6.5f, 6.5f, 17.5f)
             }
             Kind.EDIT -> {
                 path.reset()

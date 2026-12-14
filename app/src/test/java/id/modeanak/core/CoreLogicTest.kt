@@ -7,6 +7,20 @@ import org.junit.Test
 
 class CoreLogicTest {
     @Test
+    fun moneyAppsAreRecognised() {
+        assertTrue(AppCatalog.looksLikeMoney("com.bca", "BCA mobile"))
+        assertTrue(AppCatalog.looksLikeMoney("co.id.bankbsi.superapp", "Byond by BSI"))
+        assertTrue(AppCatalog.looksLikeMoney("com.example.wallet", "Contoh"))
+        assertTrue(AppCatalog.looksLikeMoney("id.example.app", "Contoh Mobile Banking"))
+        assertTrue(AppCatalog.looksLikeMoney("com.shopeepay.id", "ShopeePay"))
+        assertTrue(AppCatalog.looksLikeMoney("id.example", "GoPay"))
+        assertFalse(AppCatalog.looksLikeMoney("com.mojang.minecraftpe", "Minecraft"))
+        assertFalse(AppCatalog.looksLikeMoney("com.google.android.youtube", "YouTube"))
+        assertFalse(AppCatalog.looksLikeMoney("com.example.display", "Display Tools"))
+        assertFalse(AppCatalog.looksLikeMoney("com.google.android.calendar", "Calendar"))
+    }
+
+    @Test
     fun durationInputReadsLikeATimer() {
         assertEquals(0, DurationInput.minutes(""))
         assertEquals(5, DurationInput.minutes("5"))

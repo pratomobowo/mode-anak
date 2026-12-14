@@ -1,11 +1,11 @@
-# Mode Anak (MVP 0.4.0)
+# Mode Anak (MVP 0.5.0)
 
 Aplikasi Android untuk meminjamkan tablet/HP orang tua ke anak dengan aman. Dibuat untuk pemakaian keluarga, diuji untuk Xiaomi Pad 7 (HyperOS 3) dan HP Android lain seperti Pixel (Android 13–16).
 
 Selama **sesi anak** berjalan:
 
 - **Pasang aplikasi wajib PIN.** Dua mode akses aplikasi:
-  - **Semua aplikasi** (default): anak bebas membuka aplikasi apa pun, kecuali toko aplikasi (Play Store, GetApps, dll.), pemasang APK, Pengaturan, dan aplikasi belanja/bayar. Orang tua bisa mengunci aplikasi tertentu (mis. WhatsApp, Galeri).
+  - **Semua aplikasi** (default): anak bebas membuka aplikasi apa pun, kecuali toko aplikasi (Play Store, GetApps, dll.), pemasang APK, Pengaturan, serta aplikasi bank, dompet digital, dan belanja (dikenali otomatis dari daftar + nama aplikasinya). Orang tua bisa mengunci aplikasi tertentu (mis. WhatsApp, Galeri) atau membuka kunci aplikasi yang ternyata aman.
   - **Hanya yang dipilih**: paling ketat, hanya aplikasi yang dicentang orang tua.
 
   Yang terkunci ditutup layar "Akses dibatasi". Orang tua bisa mengizinkan sementara dengan PIN.
@@ -15,6 +15,7 @@ Selama **sesi anak** berjalan:
   - Filter DNS (VPN lokal, otomatis, tanpa setel DNS manual) memblokir iklan, situs dewasa, dan malware. Pilihan default adalah AdGuard Keluarga, yang juga menyalakan SafeSearch dan Mode Terbatas YouTube.
 - **YouTube Shorts diblokir**: kalau Shorts terbuka, aplikasi otomatis kembali ke layar sebelumnya.
 - **Jangan Ganggu**: chat dan notifikasi orang tua tidak muncul di layar anak. Suara game, video, dan alarm tetap jalan.
+- **Layar anak** berisi aplikasi yang boleh dibuka, lengkap dengan kolom cari aplikasi dan sisa waktu.
 - **Riwayat sesi**: lama main, aplikasi yang dibuka, dan jumlah akses yang diblokir.
 
 Di luar sesi, tablet berjalan normal seperti biasa.
@@ -25,7 +26,7 @@ Semua data (PIN yang di-hash, daftar aplikasi, riwayat) hanya disimpan di tablet
 
 | Path | Isi |
 |---|---|
-| `dist/ModeAnak-0.4.0.apk` | APK siap pasang |
+| `dist/ModeAnak-0.5.0.apk` | APK siap pasang |
 | `dist/preview/` | Cuplikan tampilan |
 | `dist/install.sh`, `dist/install.bat` | Skrip pasang lewat kabel USB (ADB) |
 | `app/` | Kode sumber (Kotlin, tanpa library tambahan; font Plus Jakarta Sans, lisensi OFL di `licenses/`) |
@@ -41,7 +42,7 @@ Cara ini mencegah Android memberi label "setelan dibatasi", jadi Penjaga Akses b
 1. Di tablet, buka **Setelan → Tentang tablet**, lalu ketuk **Versi OS** 7 kali sampai muncul "Anda sekarang developer".
 2. Buka **Setelan → Setelan tambahan → Opsi pengembang**. Aktifkan **Debugging USB**. Kalau ada, aktifkan juga **Instal via USB**.
 3. Di laptop, unduh **SDK Platform-Tools** dari developer.android.com.
-4. Sambungkan tablet ke laptop, lalu jalankan `dist/install.sh` (macOS/Linux) atau `dist/install.bat` (Windows). Bisa juga manual: `adb install -r ModeAnak-0.4.0.apk`.
+4. Sambungkan tablet ke laptop, lalu jalankan `dist/install.sh` (macOS/Linux) atau `dist/install.bat` (Windows). Bisa juga manual: `adb install -r ModeAnak-0.5.0.apk`.
 5. Setelah terpasang, **Debugging USB boleh dimatikan lagi**.
 
 ### Cara B: salin APK ke tablet lalu pasang langsung

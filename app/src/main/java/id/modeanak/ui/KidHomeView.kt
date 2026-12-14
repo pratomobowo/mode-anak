@@ -32,6 +32,9 @@ class KidHomeView(
     private val gap = if (compact) 12 else 20
     private val grid = ctx.vbox(if (compact) 12 else 18)
     private val lockPanel: View
+    private val searchBox: View
+    private var allApps: List<KidApp> = emptyList()
+    private var query = ""
 
     init {
         setBackgroundColor(Palette.PAPER)
@@ -39,6 +42,8 @@ class KidHomeView(
             orientation = LinearLayout.VERTICAL
             val padH = if (compact) 20 else 36
             setPadding(ctx.dp(padH), ctx.dp(if (compact) 20 else 28), ctx.dp(padH), ctx.dp(if (compact) 14 else 20))
+            // Supaya kolom cari tidak langsung fokus (keyboard tidak muncul sendiri).
+            isFocusableInTouchMode = true
         }
 
         // Kepala: sapaan + cincin waktu
@@ -58,12 +63,25 @@ class KidHomeView(
         head.addView(ringBox, wrap())
         page.addView(head, matchWrap())
 
-        grid.setPadding(0, ctx.dp(if (compact) 20 else 28), 0, ctx.dp(if (compact) 20 else 28))
+        // Kolom cari aplikasi
+        searchBox = ctx.searchField("Cari aplikasi", heightDp = if (compact) 50 else 56, textSizeSp = if (compact) 15.5f else 17f) {
+            query = it
+            renderGrid()
+        }
+        page.addView(searchBox, matchWrap().apply { topMargin = ctx.dp(if (compact) 18 else 24) })
+
+        // Daftar aplikasi. Padding di ScrollView memotong isi, jadi kartu tidak menempel ke kolom cari/kaki.
         val scroll = ScrollView(ctx).apply {
             isVerticalScrollBarEnabled = false
+            val padV = ctx.dp(if (compact) 14 else 20)
+            setPadding(0, padV, 0, padV)
+            clipToPadding = true
+            isVerticalFadingEdgeEnabled = true
+            setFadingEdgeLength(ctx.dp(24))
             addView(grid, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         page.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        page.addView(ctx.divider(), matchWrap().apply { height = 1; bottomMargin = ctx.dp(if (compact) 12 else 16) })
 
         // Kaki: tombol orang tua (tekan lama)
         val foot = ctx.hbox(12)
@@ -95,22 +113,55 @@ class KidHomeView(
     }
 
     fun setApps(apps: List<KidApp>) {
+        allApps = apps
+        searchBox.visibility = if (apps.isEmpty()) View.GONE else View.VISIBLE
+        renderGrid()
+    }
+
+    /** Isi kolom cari langsung (untuk pratinjau). */
+    fun setQuery(q: String) {
+        (searchBox.tag as? android.widget.EditText)?.setText(q) ?: run {
+            query = q.trim().lowercase()
+            renderGrid()
+        }
+    }
+
+    private fun renderGrid() {
         grid.removeAllViews()
-        if (apps.isEmpty()) {
+        if (allApps.isEmpty()) {
             grid.addView(context.body("Belum ada aplikasi. Minta orang tua menambahkan dulu, ya.", 17f), matchWrap())
+            return
+        }
+        val apps = if (query.isEmpty()) allApps else allApps.filter { it.label.lowercase().contains(query) }
+        if (apps.isEmpty()) {
+            val empty = context.vbox(8).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(0, context.dp(32), 0, context.dp(32))
+            }
+            empty.addView(context.badge(Glyph.Kind.SEARCH, Palette.SUNKEN, Palette.INK, 56, 24))
+            empty.addView(context.heading("Tidak ketemu.", 20f).apply { gravity = Gravity.CENTER }, matchWrap())
+            empty.addView(context.body("Coba kata lain, ya.", 15f).apply { gravity = Gravity.CENTER }, matchWrap())
+            grid.addView(empty, matchWrap())
             return
         }
         val widthDp = resources.configuration.screenWidthDp - 72
         val cols = if (compact) 3 else (widthDp / 300).coerceIn(2, 5)
         apps.chunked(cols).forEachIndexed { rowIndex, rowItems ->
+            // Tinggi kartu dalam satu baris disamakan (label panjang tidak bikin kartu lebih tinggi sendiri).
             val row = context.hbox(gap).apply { gravity = Gravity.TOP }
             rowItems.forEachIndexed { i, app ->
                 val color = Palette.TILES[(rowIndex * cols + i) % Palette.TILES.size]
-                row.addView(tile(app, color), weighted())
+                row.addView(tile(app, color), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
             }
             repeat(cols - rowItems.size) { row.addView(View(context), flex()) }
             grid.addView(row, matchWrap())
         }
+    }
+
+    private fun hideKeyboard() {
+        (context.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+            .hideSoftInputFromWindow(windowToken, 0)
+        findFocus()?.clearFocus()
     }
 
     private fun tile(app: KidApp, color: Int): View {
@@ -126,7 +177,10 @@ class KidHomeView(
             background = ripple(rounded(color, r), r)
             isClickable = true
             isFocusable = true
-            setOnClickListener { onLaunch(app.pkg) }
+            setOnClickListener {
+                hideKeyboard()
+                onLaunch(app.pkg)
+            }
         }
         val iconHolder = FrameLayout(ctx).apply { background = oval(Palette.SURFACE) }
         val holderDp = if (compact) 76 else 136

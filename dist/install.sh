@@ -3,7 +3,7 @@
 # Lewat ADB, Android tidak memberi label "setelan dibatasi", jadi Penjaga Akses bisa langsung diaktifkan.
 set -e
 DIR="$(cd "$(dirname "$0")" && pwd)"
-APK="${1:-$DIR/ModeAnak-0.4.0.apk}"
+APK="${1:-$DIR/ModeAnak-0.5.0.apk}"
 if ! command -v adb >/dev/null 2>&1; then
   echo "adb belum ada. Unduh 'SDK Platform-Tools' dari developer.android.com/tools/releases/platform-tools"
   echo "lalu jalankan skrip ini lagi dari folder yang sama, atau tambahkan folder platform-tools ke PATH."

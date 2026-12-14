@@ -4,11 +4,8 @@ import android.app.Activity
 import android.content.Context
 import android.graphics.drawable.Drawable
 import android.os.Bundle
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
-import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -48,33 +45,10 @@ class AppPickerPage(
         col.addView(modeBox, matchWrap())
         col.addView(tips, matchWrap())
 
-        val search = ctx.hbox(10).apply {
-            background = rounded(Palette.SURFACE, ctx.dpf(999f), Palette.LINE, ctx.dp(1))
-            setPadding(ctx.dp(18), 0, ctx.dp(18), 0)
-            minimumHeight = ctx.dp(54)
+        val search = ctx.searchField("Cari aplikasi") {
+            filter = it
+            renderList()
         }
-        search.addView(ImageView(ctx).apply { setImageDrawable(Glyph(Glyph.Kind.SEARCH, Palette.MUTED, ctx.dpf(2f), ctx.dp(20))) })
-        search.addView(
-            EditText(ctx).apply {
-                hint = "Cari aplikasi"
-                setHintTextColor(Palette.FAINT)
-                setTextColor(Palette.INK)
-                textSize = 15.5f
-                typeface = Fonts.get(ctx, W.MED)
-                setSingleLine()
-                background = null
-                setPadding(0, ctx.dp(14), 0, ctx.dp(14))
-                addTextChangedListener(object : TextWatcher {
-                    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-                    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
-                    override fun afterTextChanged(s: Editable?) {
-                        filter = s?.toString()?.trim()?.lowercase() ?: ""
-                        renderList()
-                    }
-                })
-            },
-            weighted(),
-        )
         val listHead = ctx.vbox(4)
         listHead.addView(hint, matchWrap())
         listHead.addView(status, matchWrap())
@@ -96,7 +70,7 @@ class AppPickerPage(
         modeBox.addView(
             ctx.choiceCard(
                 "Semua aplikasi", ctx.tag("Default", Palette.LIME, Palette.INK),
-                "Anak bebas membuka aplikasi di ${ctx.deviceNoun} ini. Toko aplikasi, pemasangan aplikasi, Pengaturan, dan aplikasi belanja/bayar tetap butuh PIN.",
+                "Anak bebas membuka aplikasi di ${ctx.deviceNoun} ini. Toko aplikasi, pemasangan aplikasi, Pengaturan, serta aplikasi bank & belanja tetap butuh PIN.",
                 mode == AppMode.ALL,
             ) { onMode(AppMode.ALL) },
             matchWrap(),
